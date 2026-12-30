@@ -116,7 +116,7 @@ function Standing({ row, points }) {
           {Array.isArray(row.daily) && row.daily.map((value, index) =>
             <span key={index}>R{index + 1} <b>{value}</b></span>)}
           {row.bonus != null && <span>Finish bonus <b>{row.bonus}</b></span>}
-          {Number.isFinite(row.captain_points) && <span>Captain: {row.captain_points}</span>}
+          {Number.isFinite(row.captain_points) && <span className="captain-points">Captain: {row.captain_points}</span>}
         </> : <>
           {row.picks && <span>{fmtPicks(row.picks)}</span>}
           {row.tiebreaker != null && <span>Tiebreaker <b>{row.tiebreaker}</b></span>}

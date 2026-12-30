@@ -103,13 +103,15 @@ function HomePage() {
   }
 
   return (
-    <div style={styles.wrap}>
-      <header style={styles.header}>
-        {signedIn ? <button onClick={logout} style={styles.smallBtn}>Sign out</button>
-          : <Link to="/auth/login">Sign in</Link>}
-        <Link style={{marginLeft: 14}} to="/season">Season standings</Link>
-        <h1 style={styles.title}>🏌️‍♂️ The Lumber Yard</h1>
-        <div style={styles.subtitle}>Pick a tournament to research.</div>
+    <div className="ltg-page">
+      <header className="ltg-banner">
+        <h1>The Lumber Yard</h1>
+        <p>LumberTier Golf</p>
+        <nav aria-label="The Lumber Yard">
+          {signedIn ? <button onClick={logout}>Sign out</button>
+            : <Link to="/auth/login">Sign in</Link>}
+          <Link to="/season">Season standings</Link>
+        </nav>
       </header>
 
       {loading && <p role="status">Loading tournaments…</p>}
@@ -311,9 +313,6 @@ createRoot(document.getElementById("root")).render(
  * ----------- */
 const styles = {
   wrap: { fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 1060, margin: "0 auto" },
-  header: { marginBottom: 8 },
-  title: { fontSize: 32, fontWeight: 800, margin: 0 },
-  subtitle: { color: "#555", marginTop: 6, marginBottom: 16, fontSize: 16 },
 
   featuredCard: {
     width: "100%",

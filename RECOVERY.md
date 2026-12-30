@@ -149,3 +149,16 @@ The browser checks in tests/account_drafts.py verify the leaderboard fits at 320
 390 and 1280 pixels, including per-round and captain totals. tests/mobile_tournament.py
 covers the full lineup and scoring flow with disposable fixtures. Revert the
 frontend design commit to roll back this presentation without a database change.
+
+### Original Lumber Yard concept art
+
+The owner shared a style board and three illustrated concepts in the design chat.
+Use the board's green `#00873E`, gold `#F4A900`, and olive `#68754C` alongside the
+ram artwork's dark forest and cream. Gold marks captain selections and captain
+points. Use cream scorecards, serif display titles, and readable sans-serif labels.
+The home page shares the same header treatment.
+
+The ram golfer and wordmark are the lead reference for future artwork. The reference
+images are visible in chat. The original image files are not in the repository.
+Keep the roster comparison mockup as a design reference when revisiting that
+feature. The example names, totals, and labels are concept copy.

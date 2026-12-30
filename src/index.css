@@ -1,3 +1,15 @@
+/* Palette from the original Lumber Yard concept board. */
+:root {
+  --ltg-green: #00873e;
+  --ltg-gold: #f4a900;
+  --ltg-olive: #68754c;
+  --ltg-forest: #183b27;
+  --ltg-cream: #f5efdf;
+  --ltg-paper: #fffbf0;
+}
+
+body { background: var(--ltg-paper); }
+
 /* Hover animation shared by all tourney cards */
 .tourney-card {
   cursor: pointer;
@@ -19,7 +31,7 @@
 
 /* Featured card extras */
 .tourney-card.featured {
-  background: linear-gradient(135deg, #2a5cff 0%, #111 100%);
+  background: linear-gradient(135deg, var(--ltg-forest), #2c5736);
   border: none;
   color: #fff;
 }
@@ -57,10 +69,10 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .season td, .season th { padding: 10px 2px; text-align: center; border-bottom: 1px solid #eee; }
 
 .ltg-page {
-  --ink: #112b23;
-  --pine: #173e32;
-  --line: #d4ded6;
-  --soft: #eef4ee;
+  --ink: #183021;
+  --pine: var(--ltg-forest);
+  --line: #d6cdb6;
+  --soft: var(--ltg-cream);
   max-width: 1060px;
   padding: clamp(12px, 3vw, 28px);
   margin: auto;
@@ -69,16 +81,18 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 }
 .ltg-banner {
   color: #fff;
-  background: linear-gradient(125deg, #102a22, #245644);
+  background: var(--ltg-forest);
+  border-bottom: 4px solid var(--ltg-gold);
   border-radius: 18px;
   padding: clamp(20px, 5vw, 48px);
   margin-bottom: 20px;
 }
-.ltg-banner a { color: #f2ecd7; text-underline-offset: 4px; }
+.ltg-banner a { color: var(--ltg-cream); text-underline-offset: 4px; }
 .ltg-banner > a { font-weight: 700; }
 .ltg-banner h1 { font: 700 clamp(2rem, 6vw, 3.8rem)/1.05 Georgia, serif; margin: 12px 0; }
 .ltg-banner p { margin: 8px 0; color: #e0ece3; }
 .ltg-banner nav, .ltg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ltg-banner nav a:hover { text-decoration-color: var(--ltg-gold); }
 .ltg-banner nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .ltg-muted { color: #4b6257; font-size: .875rem; }
 .ltg-page :focus-visible { outline: 3px solid #896418; outline-offset: 3px; }
@@ -97,7 +111,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .board-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .board-controls label { display: grid; gap: 5px; font-size: .875rem; }
 .board-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
-.board-entry { border: 1px solid var(--line); border-radius: 14px; background: white; overflow: hidden; }
+.board-entry { border: 1px solid var(--line); border-radius: 14px; background: var(--ltg-cream); overflow: hidden; }
 .board-summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -112,7 +126,12 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .board-total small { color: #4b6257; }
 .board-details { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 0 14px 12px; }
 .board-details:empty { display: none; }
-.board-details span { padding: 4px 8px; border-radius: 6px; background: var(--soft); font-size: .875rem; }
+.board-details span { padding: 4px 8px; border-radius: 6px; background: var(--ltg-paper); font-size: .875rem; }
+.board-details .captain-points, .lineup-captain:has(:checked) {
+  background: var(--ltg-gold);
+  color: #342600;
+  font-weight: 700;
+}
 .lineup-progress {
   position: sticky;
   top: 0;
@@ -135,7 +154,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .lineup-tier h2 small { color: #4b6257; font-size: .875rem; }
 .lineup-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)); }
 .lineup-player { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-.lineup-player[data-selected=true] { border-color: #398257; box-shadow: inset 0 0 0 1px #398257; }
+.lineup-player[data-selected=true] { border-color: var(--ltg-green); box-shadow: inset 0 0 0 1px var(--ltg-green); }
 .lineup-player .lineup-pick { width: 100%; display: flex; gap: 8px; justify-content: space-between; text-align: left; font-weight: 700; }
 .lineup-roles { margin: 6px 0; gap: 8px; }
 .lineup-captain {
@@ -147,8 +166,8 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   border-radius: 8px;
   font-size: .875rem;
 }
-.lineup-captain:has(:checked) { background: #f4e4ba; color: #503811; font-weight: 700; }
 .lineup-footer button { margin: 4px 8px 4px 0; }
 .season > nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); }
-.season th { background: var(--soft); }
+.season table { background: var(--ltg-cream); }
+.season th { background: var(--ltg-olive); color: white; }
 .season td:last-child { color: var(--pine); }
