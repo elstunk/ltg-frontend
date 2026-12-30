@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
-// SINGLE source of truth for the backend URL (mirrors your main.jsx)
-const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.com").replace(/\/+$/, "");
+import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 
 function number(n) {
   if (n == null || Number.isNaN(n)) return "–";
@@ -21,10 +20,11 @@ export default function ResearchPage() {
   useEffect(() => {
     setError("");
     setData(null);
-    fetch(`${API_BASE}/api/tournament/${id}/research`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(`${r.status} ${r.statusText}`)))
-      .then(setData)
-      .catch((e) => setError(String(e)));
+    const controller = new AbortController();
+    loadResearch(id, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
   }, [id]);
 
   const players = useMemo(() => {
@@ -53,6 +53,16 @@ export default function ResearchPage() {
     );
   }
 
+  if (data?.unavailable || data?.player_form.length === 0) {
+    return (
+      <div style={styles.wrap}>
+        <Header id={id} meta={data.meta} />
+        <p role="status">Player data is unavailable for this tournament.</p>
+        <Link to="/">Choose another tournament</Link>
+      </div>
+    );
+  }
+
   if (!data) {
     return (
       <div style={styles.wrap}>
@@ -67,7 +77,7 @@ export default function ResearchPage() {
       <Header id={id} meta={data.meta} fieldStrength={data.field_strength?.metric} />
 
       {/* Controls */}
-      <div style={{ ...styles.card, display: "grid", gap: 12, gridTemplateColumns: "1fr 120px 160px 120px" }}>
+      <div style={{ ...styles.card, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))" }}>
         <input
           placeholder="Search players…"
           value={q}
@@ -96,7 +106,7 @@ export default function ResearchPage() {
       </div>
 
       {/* Table */}
-      <div style={styles.card}>
+      <div className="results" tabIndex={0} style={styles.card}>
         <div style={styles.table.header}>
           <div>Tier</div>
           <div>Name</div>
@@ -135,7 +145,7 @@ function Header({ id, meta, fieldStrength }) {
         <div style={{ color: "#555" }}>ID: {id}</div>
       </div>
       <div style={{ textAlign: "right" }}>
-        <div style={{ fontWeight: 600 }}>{meta?.name ?? "Loading…"}</div>
+        <div style={{ fontWeight: 600 }}>{meta?.name ?? id}</div>
         {meta?.tour && <div style={{ color: "#555" }}>{meta.tour}</div>}
         {fieldStrength != null && (
           <div style={{ marginTop: 6 }}>
@@ -152,7 +162,7 @@ function Header({ id, meta, fieldStrength }) {
 
 const styles = {
   wrap: { maxWidth: 980, margin: "0 auto", padding: 16, fontFamily: "system-ui, sans-serif" },
-  header: { display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
+  header: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
   card: { background: "#fff", border: "1px solid #eee", borderRadius: 12, padding: 12, marginBottom: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.03)" },
   input: { border: "1px solid #ddd", borderRadius: 8, padding: "8px 10px", outline: "none" },
   badge: { display: "inline-block", padding: "4px 8px", borderRadius: 999, border: "1px solid #ddd", background: "#fafafa" },

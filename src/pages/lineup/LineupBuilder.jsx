@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.com").replace(/\/+$/, "");
+import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
@@ -29,23 +29,24 @@ export default function LineupBuilder() {
   const [submitting, setSubmitting] = useState(false);
 
   // selected: { A: "player_id", B: "player_id", ... }
-  const [selected, setSelected] = useState({});
+  const [selected, setSelected] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(draftKey(id))) || {};
+    } catch {
+      return {};
+    }
+  });
 
   // Load research (players, tiers)
   useEffect(() => {
     setErr("");
     setData(null);
 
-    // restore draft (if any)
-    try {
-      const raw = localStorage.getItem(draftKey(id));
-      if (raw) setSelected(JSON.parse(raw));
-    } catch {}
-
-    fetch(`${API_BASE}/api/tournament/${id}/research`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(`${r.status} ${r.statusText}`)))
-      .then(setData)
-      .catch((e) => setErr(String(e)));
+    const controller = new AbortController();
+    loadResearch(id, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(error => { if (!controller.signal.aborted) setErr(error.message); });
+    return () => controller.abort();
   }, [id]);
 
   // Group players by tier for UI
@@ -92,7 +93,7 @@ export default function LineupBuilder() {
       // Clear draft on success
       localStorage.removeItem(draftKey(id));
       // Optional: navigate to a “My Entry” view or back to research
-      nav(`/research/${id}`);
+      nav(`/research/${encodeURIComponent(id)}`);
       alert("✅ Lineup submitted!");
     } catch (e) {
       console.error(e);
@@ -110,6 +111,16 @@ export default function LineupBuilder() {
           <h3>Couldn’t load players</h3>
           <p style={{ color: "#b00020" }}>{err}</p>
         </div>
+      </div>
+    );
+  }
+
+  if (data?.unavailable || data?.player_form.length === 0) {
+    return (
+      <div style={styles.wrap}>
+        <Header id={id} meta={data.meta} />
+        <p role="status">Player data is unavailable for this tournament.</p>
+        <Link to="/">Choose another tournament</Link>
       </div>
     );
   }
@@ -170,7 +181,7 @@ export default function LineupBuilder() {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <button
             onClick={submit}
             disabled={!isComplete || submitting}
@@ -188,7 +199,7 @@ export default function LineupBuilder() {
           >
             Clear Draft
           </button>
-          <Link to={`/research/${id}`} style={{ marginLeft: "auto" }}>
+          <Link to={`/research/${encodeURIComponent(id)}`} style={{ marginLeft: "auto" }}>
             ← Back to Research
           </Link>
         </div>
@@ -205,7 +216,7 @@ function Header({ id, meta }) {
         <div style={{ color: "#555" }}>Tournament: {meta?.name ?? id}</div>
       </div>
       <div style={{ textAlign: "right" }}>
-        <Link to={`/research/${id}`}>Research</Link>
+        <Link to={`/research/${encodeURIComponent(id)}`}>Research</Link>
       </div>
     </div>
   );
@@ -218,11 +229,11 @@ function fmt(n) {
 
 const styles = {
   wrap: { fontFamily: "system-ui, sans-serif", maxWidth: 980, margin: "0 auto", padding: 16 },
-  header: { display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
+  header: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
   card: { background: "#fff", border: "1px solid #eee", borderRadius: 12, padding: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.03)" },
   tierHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   badge: { fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid #ddd", background: "#fafafa" },
-  list: { display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" },
+  list: { display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))" },
   row: { textAlign: "left", padding: 12, border: "1px solid #eee", borderRadius: 10, background: "#fff" },
   rowChosen: { outline: "2px solid #2a5cff", borderColor: "#cfe0ff", background: "#f6f9ff" },
   rowStats: { color: "#555", display: "flex", gap: 12, fontSize: 12 },

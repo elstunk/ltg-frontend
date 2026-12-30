@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   RouterProvider,
+  Link,
+  Navigate,
+  useParams,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
@@ -14,8 +17,7 @@ import ResearchPage from "./pages/research/ResearchPage.jsx";
 import LineupBuilder from "./pages/lineup/LineupBuilder.jsx";
 import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
-/** SINGLE source of truth for the backend URL */
-const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.com").replace(/\/+$/, "");
+import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
 
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
@@ -30,10 +32,13 @@ function HomePage() {
   const [loading, setLoading] = React.useState(true);
   const [attempt, setAttempt] = React.useState(0);
 
-  function tidOf(t) { return String(t?.id ?? t?.slug ?? "").trim(); }
-
   React.useEffect(() => {
     const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setLoadError("Tournament request timed out. Please try again.");
+      setLoading(false);
+    }, 60000);
     setLoading(true);
     setLoadError("");
     setList([]);
@@ -44,9 +49,7 @@ function HomePage() {
         return r.json();
       })
       .then((data) => {
-        const rows = Array.isArray(data) ? data : data?.tournaments;
-        if (!Array.isArray(rows)) throw new Error("Invalid tournament response");
-        const tournaments = rows.filter((t) => t && typeof t === "object" && tidOf(t));
+        const tournaments = tournamentsFrom(data);
         if (controller.signal.aborted) return;
         setList(tournaments);
         setFeatured(tournaments.find((t) => t.featured) || tournaments[0] || null);
@@ -55,15 +58,19 @@ function HomePage() {
         if (!controller.signal.aborted) setLoadError("Unable to load tournaments. Please try again.");
       })
       .finally(() => {
+        clearTimeout(timeout);
         if (!controller.signal.aborted) setLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [attempt]);
 
   function go(e) {
     e.preventDefault();
     const val = id.trim();
-    if (!val) return setErr("Enter a tournament ID");
+    if (!val || val === "." || val === "..") return setErr("Enter a tournament ID");
     setErr("");
     nav(`/research/${encodeURIComponent(val)}`);
   }
@@ -83,7 +90,7 @@ function HomePage() {
         <button
           className="tourney-card featured"
           style={styles.featuredCard}
-          onClick={() => nav(`/research/${encodeURIComponent(tidOf(featured))}`)}
+          onClick={() => nav(`/research/${encodeURIComponent(featured.id)}`)}
         >
           <div>
             <div style={styles.badge}>{featured.tour || "PGA"}</div>
@@ -106,6 +113,7 @@ function HomePage() {
 
       <form onSubmit={go} style={styles.form}>
         <input
+          aria-label="Tournament ID"
           value={id}
           onChange={(e) => { setId(e.target.value); setErr(""); }}
           placeholder="Enter a tournament ID"
@@ -121,24 +129,23 @@ function HomePage() {
           <h3 style={styles.sectionTitle}>All Tournaments</h3>
           <div style={styles.cardGrid}>
             {list.map((t) => {
-              const tid = tidOf(t);
+              const tid = t.id;
               const title = t.name || t.title || tid;
               return (
                 <div
                   key={tid}
                   className="tourney-card"
-                  onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}
                   style={styles.card}
                 >
                   <div style={styles.cardHeader}>
-                    <div style={styles.cardTitle}>{title}</div>
-                    {t.tour && <div style={styles.badge}>{t.tour}</div>}
+                    <div style={styles.cardTitle}><Link to={`/research/${encodeURIComponent(tid)}`}>{title}</Link></div>
+                    {t.tour && <div style={{ ...styles.badge, color: "#444" }}>{t.tour}</div>}
                   </div>
                   {(t.date || t.start_date) && <div>{t.date || t.start_date}</div>}
                   {t.field_strength != null && (
                     <div style={styles.cardMetric}>Field: {t.field_strength}</div>
                   )}
-                  <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+                  <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
                     <button
                       onClick={(e) => { e.stopPropagation(); nav(`/leaderboard/${encodeURIComponent(tid)}`); }}
                       style={styles.smallBtn}
@@ -241,13 +248,18 @@ function NotFound() {
 /* -------------
  * Router config
  * ------------- */
+function TournamentRoute({ Page }) {
+  const { id } = useParams();
+  return <Page key={id} />;
+}
+
 const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
-  { path: "/research/:id", element: <ResearchPage /> },
-  { path: "/research", element: <ResearchPage /> },
+  { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
+  { path: "/research", element: <Navigate to="/" replace /> },
   { path: "/auth/verify", element: <Verify /> },
-  { path: "/lineup/:id", element: <LineupBuilder /> },
-  { path: "/leaderboard/:id", element: <Leaderboard /> },   // ✅ NEW
+  { path: "/lineup/:id", element: <TournamentRoute Page={LineupBuilder} /> },
+  { path: "/leaderboard/:id", element: <TournamentRoute Page={Leaderboard} /> },   // ✅ NEW
   { path: "*", element: <NotFound /> },
 ]);
 
@@ -281,7 +293,7 @@ const styles = {
     textAlign: "left",
   },
   featuredTitle: { margin: "6px 0 2px", fontSize: 26, fontWeight: 800 },
-  featuredMeta: { color: "rgba(255,255,255,.85)", fontSize: 14, display: "flex", gap: 8, alignItems: "center" },
+  featuredMeta: { color: "rgba(255,255,255,.85)", fontSize: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
   badge: { fontSize: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, padding: "2px 8px", background: "rgba(255,255,255,.08)", color: "#fff" },
   cta: { background: "#fff", color: "#111", padding: "10px 14px", borderRadius: 12, fontWeight: 700, border: "1px solid rgba(0,0,0,.06)" },
 
@@ -290,7 +302,7 @@ const styles = {
   button: { padding: "12px 18px", borderRadius: 10, border: "1px solid #ddd", background: "#111", color: "#fff", fontWeight: 600, cursor: "pointer" },
   error: { color: "#b00020", marginBottom: 8 },
 
-  quickRow: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 },
+  quickRow: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 },
   quickButton: { padding: "6px 12px", border: "1px solid #ddd", borderRadius: 999, background: "#fafafa", cursor: "pointer" },
 
   sectionTitle: { fontSize: 18, fontWeight: 700, margin: "6px 0 10px" },

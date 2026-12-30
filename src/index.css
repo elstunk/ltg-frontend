@@ -27,3 +27,19 @@
   transform: translateY(-3px);
   box-shadow: 0 10px 22px rgba(0,0,0,.18);
 }
+
+body { overflow-wrap: anywhere; }
+.tourney-card:not(.featured) { position: relative; }
+.tourney-card a { color: inherit; text-decoration: none; }
+.tourney-card a::after { content: ""; position: absolute; inset: 0; }
+.tourney-card button { position: relative; }
+button { min-height: 44px; }
+input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.results { overflow-x: auto; }
+.results > div { min-width: 850px; }
+
+@media (max-width: 600px) {
+  .tourney-card.featured { grid-template-columns: 1fr !important; gap: 16px; }
+  .tourney-card button { flex: 1; }
+  input, select { font-size: 16px !important; min-height: 44px; }
+}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.com").replace(/\/+$/, "");
+import { API_BASE, leaderboardFrom } from "../../lib/tournaments.js";
 
 /**
  * Expected API: GET /api/leaderboard/:id
@@ -34,10 +34,10 @@ export default function Leaderboard() {
   async function load() {
     setErr("");
     try {
-      const res = await fetch(`${API_BASE}/api/leaderboard/${id}`);
+      const res = await fetch(`${API_BASE}/api/leaderboard/${encodeURIComponent(id)}`);
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       const json = await res.json();
-      setData(json);
+      setData(leaderboardFrom(json));
     } catch (e) {
       setErr(String(e.message || e));
     }
@@ -101,7 +101,7 @@ export default function Leaderboard() {
       </div>
 
       {/* Table */}
-      <div style={styles.card}>
+      <div className="results" tabIndex={0} style={styles.card}>
         <div style={styles.table.header}>
           <div style={{ textAlign: "right" }}>Rank</div>
           <div>User</div>
@@ -127,7 +127,7 @@ export default function Leaderboard() {
 
         {!rows.length && (
           <div style={{ padding: 12, color: "#666" }}>
-            {err ? `Error: ${err}` : "No entries yet."}
+            {err ? `Error: ${err}` : data ? "No entries yet." : "Loading leaderboard…"}
           </div>
         )}
       </div>
@@ -149,8 +149,8 @@ function Header({ id, updatedAt }) {
       <div style={{ textAlign: "right" }}>
         {updatedAt && <div style={{ color: "#666", fontSize: 12 }}>Updated: {new Date(updatedAt).toLocaleString()}</div>}
         <div style={{ marginTop: 6 }}>
-          <Link to={`/research/${id}`} style={{ marginRight: 12 }}>← Research</Link>
-          <Link to={`/lineup/${id}`}>Build lineup →</Link>
+          <Link to={`/research/${encodeURIComponent(id)}`} style={{ marginRight: 12 }}>← Research</Link>
+          <Link to={`/lineup/${encodeURIComponent(id)}`}>Build lineup →</Link>
         </div>
       </div>
     </div>
@@ -172,7 +172,7 @@ function fmtPicks(p) {
 
 const styles = {
   wrap: { fontFamily: "system-ui, sans-serif", maxWidth: 980, margin: "0 auto", padding: 16 },
-  header: { display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
+  header: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
   card: { background: "#fff", border: "1px solid #eee", borderRadius: 12, padding: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.03)" },
   label: { display: "block", fontSize: 12, color: "#555", marginBottom: 6 },
   input: { border: "1px solid #ddd", borderRadius: 8, padding: "8px 10px", outline: "none", width: "100%" },
