@@ -101,7 +101,23 @@ function Roster({ id, data }) {
       const response = await fetch(API_BASE + "/api/team/" + encodeURIComponent(id) + "/join", {
         method: "POST", headers: { Authorization: "Bearer " + localStorage.getItem("ltg_session") }
       });
-      if (response.ok) location.reload();
+      if (response.ok) {
+        // Keep the mounted draft while switching to team-specific storage.
+        const result = await fetch(API_BASE + "/api/team/" + encodeURIComponent(id), {
+          headers: { Authorization: "Bearer " + localStorage.getItem("ltg_session") }
+        });
+        if (!result.ok) {
+          setMessage("Joined. Refresh to load your team.");
+          return;
+        }
+        const joined = await result.json();
+        if (joined.rosterLocked || joined.roster?.length) {
+          location.reload();
+          return;
+        }
+        setTeam(joined);
+        setMessage("");
+      }
       else setMessage(response.status === 401 ? "Sign in again before joining." : "This event is unavailable.");
     } catch { setMessage("Unable to join. Please retry."); }
     finally { setBusy(false); }
@@ -157,7 +173,7 @@ function Roster({ id, data }) {
                 {used}/3 used or reserved · {Math.max(0,3-used)} left
                 {exhausted(pid) ? " · Bench only" : team.thisEvent?.includes(pid) ? " · This event included" : ""}
               </div>}
-              {on && <button style={styles.primaryBtn} aria-pressed={start}
+              {on && <button style={{...styles.primaryBtn, minHeight:44, background:start ? "#111" : "#fff", color:start ? "#fff" : "#111"}} aria-pressed={start}
                 aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
                 disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || p.withdrawn))}>
                 {start ? "Starting" : "Bench"}

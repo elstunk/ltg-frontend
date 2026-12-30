@@ -114,3 +114,25 @@ Test via tests/account_drafts.py using a local Vite preview and fixtures.
 
 Tournament ties use higher captain points including weighted finish bonuses.
 Show captain_points as part of total. Retain shared ranks if both match.
+
+### Joining from a mobile draft
+
+Joining used to reload the builder under a new team key and lose the visible picks.
+A successful join now loads the team in place so the draft persists under that key.
+An existing saved roster or a locked team still takes precedence. Bench and Starting
+buttons now have contrasting fills and a minimum height of 44px.
+
+Run with both draft branches, installed dependencies, Python Playwright, Chromium and
+a migrated disposable ltg_handoff on a private PostgreSQL socket under /tmp.
+Set LTG_TEST_SOCKET to its directory, LTG_TEST_USER to its local role and LTG_BACKEND
+to the absolute backend checkout path. Export all three. From the frontend run
+
+    VITE_API_URL=http://127.0.0.1:3318 npm run build -- --outDir dist/mobile
+    npm run preview -- --host 127.0.0.1 --port 4218 --strictPort --outDir dist/mobile
+
+In another terminal with those variables, run python tests/mobile_tournament.py.
+The 320px Chromium test uses a fake login link, synthetic fields, one manager and
+one published result. It checks picks through join and refresh, captain and lineup
+saves, withdrawal replacement, staggered locks, carryover, the fourth-event start
+restriction and the difference between segment and overall totals. The backend
+suite separately covers standings across multiple events. No live mail or feed is needed.
