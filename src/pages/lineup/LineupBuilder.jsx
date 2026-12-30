@@ -1,220 +1,159 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
 
-// Utility
-function groupByTier(players = []) {
-  const by = Object.create(null);
-  for (const p of players) {
-    const t = (p.tier?.trim() || "U").toUpperCase();
-    (by[t] ||= []).push(p);
-  }
-  // Keep tiers in A→D order if present
-  const order = ["A", "B", "C", "D"];
-  return Object.fromEntries(
-    Object.entries(by).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+const limits = { A: 2, B: 4, C: 2 };
+const read = key => {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+};
+
+export default function LineupBuilder() {
+  const { id } = useParams();
+  const [data, setData] = useState();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      const research = await loadResearch(id, signal);
+      let team = null;
+      const token = localStorage.getItem("ltg_session");
+      if (token && research.submission_enabled) {
+        const res = await fetch(`${API_BASE}/api/team/${encodeURIComponent(id)}`, {
+          signal, headers: { Authorization: "Bearer " + token }
+        });
+        if (res.ok) team = await res.json();
+        else if (![401,409].includes(res.status)) throw new Error("Unable to load team. Please retry.");
+      }
+      if (!signal.aborted) setData({ ...research, team });
+    }
+    load().catch(e => { if (!signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [id]);
+  const ready = data && !data.field_only && data.player_form.length > 0 &&
+    data.player_form.every(p => Object.hasOwn(limits, p.tier?.trim().toUpperCase()));
+  return (
+    <div style={styles.wrap}>
+      <Header id={id} meta={data?.meta} />
+      {error ? <p role="alert">{error}</p> : !data ? <p>Loading players…</p> :
+        ready ? <Roster id={id} data={data} /> : <p role="status">
+          {data.player_form.length ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}
+        </p>}
+    </div>
   );
 }
 
-export default function LineupBuilder() {
-  const { id = "demo" } = useParams();
-  const nav = useNavigate();
-
-  const [data, setData] = useState(null);
-  const [err, setErr] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  // selected: { A: "player_id", B: "player_id", ... }
-  const [selected, setSelected] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(draftKey(id))) || {};
-    } catch {
-      return {};
-    }
+function Roster({ id, data }) {
+  const [team, setTeam] = useState(data.team);
+  const key = draftKey(id) + (team ? "_" + team.teamId : "");
+  const groups = Object.keys(limits).map(tier => ({
+    tier, players: data.player_form.filter(p => p.tier.trim().toUpperCase() === tier)
+  }));
+  const [draft, setDraft] = useState(() => {
+    const stored = read(key);
+    const source = team && (team.round !== stored.round || team.version !== stored.version ||
+      team.revision !== stored.revision || team.rosterLocked) ? team : stored;
+    const roster = groups.flatMap(({ tier, players }) => {
+      const picks = Array.isArray(source.roster) ? source.roster : [source[tier]];
+      return players.filter(p => picks.some(v => ["string", "number"].includes(typeof v) &&
+        String(v) === String(p.player_id))).slice(0, limits[tier]).map(p => p.player_id);
+    });
+    const starters = roster.filter(pid => Array.isArray(source.starters) && source.starters.includes(pid));
+    return { roster, starters };
   });
-
-  // Load research (players, tiers)
+  const { roster, starters } = draft;
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    setErr("");
-    setData(null);
-
-    const controller = new AbortController();
-    loadResearch(id, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(error => { if (!controller.signal.aborted) setErr(error.message); });
-    return () => controller.abort();
-  }, [id]);
-
-  // Group players by tier for UI
-  const byTier = useMemo(() => groupByTier(data?.player_form), [data]);
-
-  // Compute whether lineup is complete (one pick per visible tier)
-  const tiers = useMemo(() => Object.keys(byTier), [byTier]);
-  const valid = useMemo(() => Object.fromEntries(tiers.flatMap(tier => {
-    const saved = selected?.[tier];
-    if (typeof saved !== "string" && !Number.isFinite(saved)) return [];
-    const player = byTier[tier].find(p => String(p.player_id) === String(saved));
-    return player ? [[tier, player.player_id]] : [];
-  })), [byTier, tiers, selected]);
-  const editable = Boolean(data && !data.field_only && tiers.length && data.player_form.every(p => p.tier?.trim()));
-  const isComplete = editable && data.submission_enabled === true &&
-    Object.keys(valid).length === tiers.length;
-
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(clock);
+  }, []);
+  const frozen = team?.rosterLocked || Date.parse(team?.startsAt) <= now;
+  const locked = p => team?.locked.includes(p.player_id) || Date.parse(p.tee_time) <= now;
   useEffect(() => {
-    if (!editable) return;
     try {
-      if (Object.keys(valid).length) localStorage.setItem(draftKey(id), JSON.stringify(valid));
-      else localStorage.removeItem(draftKey(id));
-    } catch {}
-  }, [id, valid, editable]);
+      if (roster.length) localStorage.setItem(key, JSON.stringify({
+        roster, starters, round: team?.round, version: team?.version, revision: team?.revision
+      }));
+      else localStorage.removeItem(key);
+    } catch { setMessage("Local draft storage unavailable."); }
+  }, [key, roster, starters, team]);
 
-  function choose(tier, player_id) {
-    setSelected((s) => ({ ...s, [tier]: player_id }));
+  function toggle(pid, starting) {
+    setMessage("");
+    const flip = list => list.includes(pid) ? list.filter(v => v !== pid) : [...list, pid];
+    setDraft(starting ? { roster, starters: flip(starters) } : {
+      roster: flip(roster), starters: starters.filter(v => v !== pid)
+    });
   }
-
+  const count = (players, list) => players.filter(p => list.includes(p.player_id)).length;
+  const complete = groups.every(({ tier, players }) =>
+    count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   async function submit() {
-    if (!isComplete || submitting) return;
-    setSubmitting(true);
-    setErr("");
+    setBusy(true);
     try {
-      const token = localStorage.getItem("ltg_session"); // set by your Verify page if returned by backend
-      const res = await fetch(`${API_BASE}/api/lineup/submit`, {
+      const res = await fetch(API_BASE + "/api/lineup/submit", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          tournament_id: id,
-          picks: valid, // { A: "p1", B: "p2", ... }
-        }),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("ltg_session") },
+        body: JSON.stringify({ tournament_id: id, roster, starters, round: team.round,
+          version: team.version, revision: team.revision })
       });
-
-      const out = await res.json().catch(() => null);
-      if (!res.ok || out?.ok !== true || out.entry_id == null)
-        throw new Error(res.status === 401 ? "Sign in to submit." : "Entry not confirmed. Your draft is saved.");
-      try { localStorage.removeItem(draftKey(id)); } catch {}
-      nav(`/research/${encodeURIComponent(id)}`);
-      alert("✅ Lineup submitted!");
-    } catch (e) {
-
-      setErr(String(e.message || e));
-    } finally {
-      setSubmitting(false);
-    }
+      const result = await res.json();
+      if (!res.ok || !result.ok || result.entry_id == null) {
+        setMessage(result.error || "Entry not confirmed. Draft retained.");
+        return;
+      }
+      setTeam({ ...team, version: result.version, roster, starters });
+      setMessage("Lineup saved.");
+    } catch { setMessage("Entry not confirmed. Draft retained."); }
+    finally { setBusy(false); }
   }
-
-  if (err && !data) {
-    return (
-      <div style={styles.wrap}>
-        <Header id={id} />
-        <div style={styles.card}>
-          <h3>Couldn’t load players</h3>
-          <p style={{ color: "#b00020" }}>{err}</p>
+  return <>
+    <p><strong>Tiers are locked once released.</strong> Your roster locks when the tournament starts.
+      Starters carry over each round. Each golfer locks at their own tee time.</p>
+    <p role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
+    {!team && <p><Link to="/auth/login">Sign in</Link> with an active team to save a lineup.</p>}
+    {groups.map(({ tier, players }) => {
+      const max = limits[tier];
+      const picked = count(players, roster);
+      const starting = count(players, starters);
+      return <section key={tier} style={styles.card}>
+        <h3>Tier {tier} · {picked}/{max} roster · {starting}/{max / 2} starting</h3>
+        <div style={styles.list}>
+          {players.filter(p => !frozen || roster.includes(p.player_id)).map(p => {
+            const pid = p.player_id;
+            const on = roster.includes(pid);
+            const start = starters.includes(pid);
+            return <div key={pid} style={{ ...styles.row, ...(on ? styles.rowChosen : {}) }}>
+              <button style={styles.secondaryBtn} aria-pressed={on} disabled={busy || frozen || locked(p) ||
+                (!on && (picked >= max || p.withdrawn))} onClick={() => toggle(pid, false)}>
+                {p.name}{p.withdrawn ? " · Withdrawn" : ""}
+              </button>
+              {on && <button style={styles.primaryBtn} aria-pressed={start}
+                aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
+                disabled={busy || locked(p) || (!start && (starting >= max / 2 || p.withdrawn))}>
+                {start ? "Starting" : "Bench"}
+              </button>}
+              {p.tee_time && <div>{locked(p) ? "Locked" : new Date(p.tee_time).toLocaleString()}</div>}
+              {p.last8_avg != null && <div>L8 {fmt(p.last8_avg)} · Trend {fmt(p.last4_trend)} · Cuts {p.cuts_made ?? "–"}</div>}
+            </div>;
+          })}
         </div>
-      </div>
-    );
-  }
-
-  if (data && !editable) {
-    return (
-      <div style={styles.wrap}>
-        <Header id={id} meta={data.meta} />
-        <p role="status">{data.player_form?.length ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}</p>
-        <Link to="/">Choose another tournament</Link>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div style={styles.wrap}>
-        <Header id={id} />
-        <div style={styles.card}>Loading lineup builder…</div>
-      </div>
-    );
-  }
-
-  return (
-    <div style={styles.wrap}>
-      <Header id={id} meta={data.meta} />
-      <div style={{ display: "grid", gap: 16 }}>
-        {data.submission_enabled !== true && <p role="status">Draft only. Entries are unavailable.</p>}
-        {tiers.map((tier) => (
-          <div key={tier} style={styles.card}>
-            <div style={styles.tierHeader}>
-              <h3 style={{ margin: 0 }}>Tier {tier}</h3>
-              {valid[tier] != null ? (
-                <span style={styles.badge}>Selected</span>
-              ) : (
-                <span style={{ ...styles.badge, opacity: 0.6 }}>Pick 1</span>
-              )}
-            </div>
-
-            <div style={styles.list}>
-              {(byTier[tier] || []).map((p) => {
-                const chosen = valid[tier] === p.player_id;
-                return (
-                  <button
-                    key={p.player_id}
-                    aria-pressed={chosen}
-                    disabled={submitting}
-                    onClick={() => choose(tier, p.player_id)}
-                    className="tourney-card"
-                    style={{
-                      ...styles.row,
-                      ...(chosen ? styles.rowChosen : {}),
-                    }}
-                  >
-                    <div style={{ fontWeight: 600 }}>{p.name}</div>
-                    <div style={styles.rowStats}>
-                      <span>L8 {fmt(p.last8_avg)}</span>
-                      <span>Trend {fmt(p.last4_trend)}</span>
-                      <span>Cuts {p.cuts_made ?? "–"}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        {err && (
-          <div style={{ ...styles.card, color: "#b00020" }}>
-            <strong>Submit error:</strong> {err}
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <button
-            onClick={submit}
-            disabled={!isComplete || submitting}
-            style={{
-              ...styles.primaryBtn,
-              opacity: !isComplete || submitting ? 0.6 : 1,
-              cursor: !isComplete || submitting ? "not-allowed" : "pointer",
-            }}
-          >
-            {submitting ? "Submitting…" : "Submit Lineup"}
-          </button>
-          <button
-            disabled={submitting}
-            onClick={() => { setSelected({}); setErr(""); }}
-            style={styles.secondaryBtn}
-          >
-            Clear Draft
-          </button>
-          <Link to={`/research/${encodeURIComponent(id)}`} style={{ marginLeft: "auto" }}>
-            ← Back to Research
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
+      </section>;
+    })}
+    {message && <p role="alert">{message}</p>}
+    <button disabled={!team || busy || !complete || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
+      style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
+    <button disabled={busy} style={styles.secondaryBtn} onClick={() => {
+      setDraft({ roster: team?.roster || [], starters: team?.starters || [] });
+      setMessage("");
+    }}>Clear Draft</button>
+  </>;
 }
 
 function Header({ id, meta }) {

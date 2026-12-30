@@ -7,6 +7,8 @@ players = [{"name": "First", "tier": "A", "player_id": 0},
            {"name": "Second", "tier": "B", "player_id": "two"}]
 key = "ltg_lineup_draft_7"
 requests = []
+players += [{"name": "Pick " + str(i), "tier": tier, "player_id": str(i)}
+            for i, tier in enumerate("ABBBCC", 3)]
 field = {"player_form": players, "submission_enabled": True}
 errors = []
 
@@ -18,6 +20,8 @@ def respond(route):
         "auth/request-link": {"ok": True},
         "auth/verify-link": {"ok": True, "token": "fixture"},
         "auth/logout": {"ok": True},
+        "team/7": {"roster": [], "starters": [], "version": 0, "revision": 1,
+                   "round": 1, "teamId": 9, "locked": [], "rosterLocked": False},
         "me": {"ok": True},
         "tournaments": [],
         "tournament/7/research": field,
@@ -48,14 +52,24 @@ with sync_playwright() as pw:
     page.evaluate("""localStorage.setItem('ltg_lineup_draft_7',
         JSON.stringify({A: '0', B: 'stale', C: 'extra'}))""")
     page.goto(base + "/lineup/7")
-    first = page.get_by_role("button", name="First")
+    first = page.get_by_role("button", name="First", exact=True)
     expect(first).to_have_attribute("aria-pressed", "true")
     submit = page.get_by_text("Submit Lineup")
     expect(submit).to_be_disabled()
-    page.get_by_role("button", name="Second").click()
+    assert page.evaluate("k => JSON.parse(localStorage.getItem(k)).roster", key) == [0]
+    page.evaluate("localStorage.setItem('ltg_session','fixture')")
+    page.reload()
+    for name in ["First", "Second"] + ["Pick " + str(i) for i in range(3, 9)]:
+        page.get_by_role("button", name=name, exact=True).click()
+    expect(submit).to_be_disabled()
+    for name in ["First", "Second", "Pick 4", "Pick 7"]:
+        page.get_by_role("button", name="Start " + name, exact=True).click()
+    expect(page.get_by_role("button", name="Start Pick 3")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     submit.click()
-    expect(page.get_by_text("Submit error:")).to_be_visible()
-    assert page.evaluate("k => JSON.parse(localStorage.getItem(k))", key) == {"A": 0, "B": "two"}
+    expect(page.get_by_role("alert")).to_contain_text("Draft retained")
+    key += "_9"
+    assert len(page.evaluate("k => JSON.parse(localStorage.getItem(k)).roster", key)) == 8
     page.get_by_text("Clear Draft").click()
     expect(first).to_have_attribute("aria-pressed", "false")
     expect(submit).to_be_disabled()

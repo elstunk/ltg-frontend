@@ -81,3 +81,12 @@ This passed against Fastify with Neon HTTP on mobile and desktop. Real email,
 production connections, live contest submission and score computation remain
 untested. Restore the prior frontend and backend revisions together to roll back.
 Preserve local drafts and database rows.
+
+## Owner roster update
+
+Tiers are locked once released. Backend RULES.md is authoritative for the new
+2/4/2 roster and 1/2/1 starters. The previous single-pick draft is imported
+as a partial roster. Enrolled team drafts are scoped by team and tournament.
+Only explicitly provisioned teams can save through backend PR 2. No odds,
+tee times, alerts or scores are synthesized. Refresh after round changes.
+Run tests/account_drafts.py for the mobile eight-golfer draft flow.

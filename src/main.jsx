@@ -180,7 +180,7 @@ function HomePage() {
                     >
                       Leaderboard
                     </button>
-                    {t.completed || t.upcoming ? (
+                    {t.completed ? (
                       <button style={styles.smallBtn} onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}>{t.upcoming ? "Details" : "View field"}</button>
                     ) : (
                     <button
