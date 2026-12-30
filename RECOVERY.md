@@ -97,3 +97,7 @@ The roster requires a captain before submission. The captain locks with the rost
 Backend RULES.md defines scoring. Boards marked scoring=ltg display exact points,
 daily contributions and finish bonuses with captain weighting already applied.
 Legacy snapshots retain golf notation. Shared fantasy ranks are provisional.
+
+## Season decisions · 2026-12-30
+
+The owner confirmed three segments of 7–10 tournaments, independent cumulative segment standings with one lowest tournament dropped, cumulative overall standings and midseason joins. Show each golfer’s uses and remaining availability in the lineup builder. A golfer can start in three tournaments per manager per segment. Repeated starts in one tournament or captain designation never add another use. Starter withdrawals count, bench-only withdrawals do not. Usage resets by segment, never by a score drop. See backend RULES.md for exact decisions, assumptions and annual schedule status.

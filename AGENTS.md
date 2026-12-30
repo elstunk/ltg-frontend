@@ -48,3 +48,4 @@ Read RECOVERY.md and backend PR 2 RULES.md. The baseline above is historical. Ke
 
 Use backend RULES.md owner-confirmed roster section. Tiers are locked once released. One pick per tier is obsolete. Only provisioned teams may save.
 Use the owner-confirmed scoring section in backend RULES.md. Do not infer fantasy tiebreaks.
+Preserve segment-specific availability, late joins and segment versus overall scoring. See RECOVERY.md and backend RULES.md before further edits.
