@@ -31,20 +31,25 @@ export default function Leaderboard() {
   const [sortDir, setSortDir] = useState("asc");
   const [poll, setPoll] = useState(true);
 
+  const pending = React.useRef(null);
   async function load() {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     setErr("");
     try {
-      const res = await fetch(`${API_BASE}/api/leaderboard/${encodeURIComponent(id)}`);
+      const res = await fetch(`${API_BASE}/api/leaderboard/${encodeURIComponent(id)}`, { signal: controller.signal });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       const json = await res.json();
-      setData(leaderboardFrom(json));
+      if (!controller.signal.aborted) setData(leaderboardFrom(json));
     } catch (e) {
-      setErr(String(e.message || e));
+      if (!controller.signal.aborted) setErr(String(e.message || e));
     }
   }
 
   useEffect(() => {
     load();
+    return () => pending.current?.abort();
   }, [id]);
 
   // Poll every 60s when enabled
@@ -100,6 +105,7 @@ export default function Leaderboard() {
         </div>
       </div>
 
+      {err && rows.length > 0 && <p role="alert">Refresh failed. Showing previous standings.</p>}
       {/* Table */}
       <div className="results" tabIndex={0} style={styles.card}>
         <div style={styles.table.header}>
@@ -115,8 +121,7 @@ export default function Leaderboard() {
           <div key={r.entry_id} style={styles.table.row}>
             <div style={{ textAlign: "right", fontWeight: 700 }}>{r.rank ?? "—"}</div>
             <div>
-              <div style={{ fontWeight: 600 }}>{r.user?.name || r.user?.email || "Anonymous"}</div>
-              {r.user?.email && <div style={{ color: "#666", fontSize: 12 }}>{r.user.email}</div>}
+              <div style={{ fontWeight: 600 }}>{typeof r.user?.name === "string" && !r.user.name.includes("@") ? r.user.name : "Anonymous"}</div>
             </div>
             <div style={{ textAlign: "right" }}>{fmtScore(r.total)}</div>
             <div>{r.tiebreaker ?? "—"}</div>

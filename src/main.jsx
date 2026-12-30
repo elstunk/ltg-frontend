@@ -7,10 +7,11 @@ import {
   Navigate,
   useParams,
   useNavigate,
-  useSearchParams,
+
 } from "react-router-dom";
 
 import "./index.css";
+import Login from "./pages/auth/Login.jsx";
 
 // External pages as separate files
 import ResearchPage from "./pages/research/ResearchPage.jsx";
@@ -24,6 +25,31 @@ import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
  * ---------------------------------------------------- */
 function HomePage() {
   const nav = useNavigate();
+  const [signedIn, setSignedIn] = React.useState(false);
+  React.useEffect(() => {
+    const token = localStorage.getItem("ltg_session");
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/me`, {
+      headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
+    }).then(res => {
+      if (controller.signal.aborted) return;
+      if (res.status === 401) localStorage.removeItem("ltg_session");
+      setSignedIn(res.ok);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  async function logout() {
+    const token = localStorage.getItem("ltg_session");
+    localStorage.removeItem("ltg_session");
+    setSignedIn(false);
+    const res = await fetch(`${API_BASE}/api/auth/logout`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => null);
+    if (!res?.ok) setErr("Signed out here. Server logout could not be confirmed.");
+  }
+
   const [id, setId] = React.useState("");
   const [list, setList] = React.useState([]);
   const [featured, setFeatured] = React.useState(null);
@@ -78,6 +104,8 @@ function HomePage() {
   return (
     <div style={styles.wrap}>
       <header style={styles.header}>
+        {signedIn ? <button onClick={logout} style={styles.smallBtn}>Sign out</button>
+          : <Link to="/auth/login">Sign in</Link>}
         <h1 style={styles.title}>🏌️‍♂️ The Lumber Yard</h1>
         <div style={styles.subtitle}>Pick a tournament to research.</div>
       </header>
@@ -177,31 +205,30 @@ function HomePage() {
  * Verify page (magic-link token verification)
  * ----------------------------------------- */
 function Verify() {
-  const [params] = useSearchParams();
   const nav = useNavigate();
   const [status, setStatus] = React.useState("loading");
-
+  const pending = React.useRef(null);
   React.useEffect(() => {
-    const token = params.get("token");
-    if (!token) { setStatus("missing"); return; }
-
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/auth/verify-link?token=${encodeURIComponent(token)}`);
-        if (!res.ok) throw new Error("invalid");
-        const data = await res.json();
-        if (data?.ok) {
-          setStatus("success");
-          if (data.token) localStorage.setItem("ltg_session", data.token);
-          setTimeout(() => nav("/"), 2500);
-        } else {
-          setStatus("invalid");
-        }
-      } catch {
-        setStatus("error");
-      }
-    })();
-  }, [params, nav]);
+    if (!pending.current) {
+      const token = new URLSearchParams(location.hash.slice(1)).get("token")
+        || new URLSearchParams(location.search).get("token");
+      history.replaceState(history.state, "", location.pathname);
+      if (!token) { setStatus("missing"); return; }
+      pending.current = fetch(`${API_BASE}/api/auth/verify-link`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      }).then(async res => res.ok ? res.json() : null);
+    }
+    let active = true;
+    pending.current.then(data => {
+      if (!active) return;
+      if (!data?.ok || typeof data.token !== "string" || !data.token) return setStatus("invalid");
+      localStorage.setItem("ltg_session", data.token);
+      nav("/", { replace: true });
+    }).catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
+  }, [nav]);
 
   const ui = {
     loading: <Card title="Verifying your link…">Please wait a moment.</Card>,
@@ -214,6 +241,7 @@ function Verify() {
     <div style={styles.centerWrap}>
       <h1 style={{ marginBottom: 16 }}>The Lumber Yard</h1>
       {ui[status] || ui.error}
+      <Link to="/auth/login">Request a new link</Link>
     </div>
   );
 }
@@ -261,6 +289,7 @@ const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
   { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
   { path: "/research", element: <Navigate to="/" replace /> },
+  { path: "/auth/login", element: <Login /> },
   { path: "/auth/verify", element: <Verify /> },
   { path: "/lineup/:id", element: <TournamentRoute Page={LineupBuilder} /> },
   { path: "/leaderboard/:id", element: <TournamentRoute Page={Leaderboard} /> },   // ✅ NEW

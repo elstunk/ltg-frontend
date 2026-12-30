@@ -8,9 +8,9 @@ const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
 
 // Utility
 function groupByTier(players = []) {
-  const by = {};
+  const by = Object.create(null);
   for (const p of players) {
-    const t = (p.tier || "U").toUpperCase();
+    const t = (p.tier?.trim() || "U").toUpperCase();
     (by[t] ||= []).push(p);
   }
   // Keep tiers in A→D order if present
@@ -54,20 +54,30 @@ export default function LineupBuilder() {
 
   // Compute whether lineup is complete (one pick per visible tier)
   const tiers = useMemo(() => Object.keys(byTier), [byTier]);
-  const isComplete = useMemo(() => tiers.every((t) => !!selected[t]), [tiers, selected]);
+  const valid = useMemo(() => Object.fromEntries(tiers.flatMap(tier => {
+    const saved = selected?.[tier];
+    if (typeof saved !== "string" && !Number.isFinite(saved)) return [];
+    const player = byTier[tier].find(p => String(p.player_id) === String(saved));
+    return player ? [[tier, player.player_id]] : [];
+  })), [byTier, tiers, selected]);
+  const editable = Boolean(data && !data.field_only && tiers.length && data.player_form.every(p => p.tier?.trim()));
+  const isComplete = editable && data.submission_enabled === true &&
+    Object.keys(valid).length === tiers.length;
 
-  // Persist draft locally whenever selection changes
   useEffect(() => {
+    if (!editable) return;
     try {
-      localStorage.setItem(draftKey(id), JSON.stringify(selected));
+      if (Object.keys(valid).length) localStorage.setItem(draftKey(id), JSON.stringify(valid));
+      else localStorage.removeItem(draftKey(id));
     } catch {}
-  }, [id, selected]);
+  }, [id, valid, editable]);
 
   function choose(tier, player_id) {
     setSelected((s) => ({ ...s, [tier]: player_id }));
   }
 
   async function submit() {
+    if (!isComplete || submitting) return;
     setSubmitting(true);
     setErr("");
     try {
@@ -80,23 +90,18 @@ export default function LineupBuilder() {
         },
         body: JSON.stringify({
           tournament_id: id,
-          picks: selected, // { A: "p1", B: "p2", ... }
+          picks: valid, // { A: "p1", B: "p2", ... }
         }),
       });
 
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(text || `Submit failed (${res.status})`);
-      }
-
-      const out = await res.json().catch(() => ({}));
-      // Clear draft on success
-      localStorage.removeItem(draftKey(id));
-      // Optional: navigate to a “My Entry” view or back to research
+      const out = await res.json().catch(() => null);
+      if (!res.ok || out?.ok !== true || out.entry_id == null)
+        throw new Error(res.status === 401 ? "Sign in to submit." : "Entry not confirmed. Your draft is saved.");
+      try { localStorage.removeItem(draftKey(id)); } catch {}
       nav(`/research/${encodeURIComponent(id)}`);
       alert("✅ Lineup submitted!");
     } catch (e) {
-      console.error(e);
+
       setErr(String(e.message || e));
     } finally {
       setSubmitting(false);
@@ -115,11 +120,11 @@ export default function LineupBuilder() {
     );
   }
 
-  if (data?.field_only || data?.unavailable || data?.player_form.length === 0) {
+  if (data && !editable) {
     return (
       <div style={styles.wrap}>
         <Header id={id} meta={data.meta} />
-        <p role="status">{data.field_only ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}</p>
+        <p role="status">{data.player_form?.length ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}</p>
         <Link to="/">Choose another tournament</Link>
       </div>
     );
@@ -138,11 +143,12 @@ export default function LineupBuilder() {
     <div style={styles.wrap}>
       <Header id={id} meta={data.meta} />
       <div style={{ display: "grid", gap: 16 }}>
+        {data.submission_enabled !== true && <p role="status">Draft only. Entries are unavailable.</p>}
         {tiers.map((tier) => (
           <div key={tier} style={styles.card}>
             <div style={styles.tierHeader}>
               <h3 style={{ margin: 0 }}>Tier {tier}</h3>
-              {selected[tier] ? (
+              {valid[tier] != null ? (
                 <span style={styles.badge}>Selected</span>
               ) : (
                 <span style={{ ...styles.badge, opacity: 0.6 }}>Pick 1</span>
@@ -151,10 +157,12 @@ export default function LineupBuilder() {
 
             <div style={styles.list}>
               {(byTier[tier] || []).map((p) => {
-                const chosen = selected[tier] === p.player_id;
+                const chosen = valid[tier] === p.player_id;
                 return (
                   <button
                     key={p.player_id}
+                    aria-pressed={chosen}
+                    disabled={submitting}
                     onClick={() => choose(tier, p.player_id)}
                     className="tourney-card"
                     style={{
@@ -194,7 +202,8 @@ export default function LineupBuilder() {
             {submitting ? "Submitting…" : "Submit Lineup"}
           </button>
           <button
-            onClick={() => localStorage.removeItem(draftKey(id))}
+            disabled={submitting}
+            onClick={() => { setSelected({}); setErr(""); }}
             style={styles.secondaryBtn}
           >
             Clear Draft

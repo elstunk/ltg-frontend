@@ -43,3 +43,8 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .tourney-card button { flex: 1; }
   input, select { font-size: 16px !important; min-height: 44px; }
 }
+
+.login { max-width: 390px; margin: 10vh auto; padding: 24px; font-family: system-ui, sans-serif; }
+.login input, .login button { display: block; width: 100%; margin: 10px 0 16px; padding: 12px; border-radius: 10px; border: 1px solid #ddd; }
+.login button { background: #111; color: white; cursor: pointer; }
+.login [role=status] { margin-bottom: 16px; }

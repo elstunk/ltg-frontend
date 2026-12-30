@@ -1,8 +1,5 @@
-import { useState } from "react";
-
-const API_BASE =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, "") ||
-  "https://ltg-backend.onrender.com"; // fallback for local/dev
+import React, { useState } from "react";
+import { API_BASE } from "../../lib/tournaments.js";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -50,7 +47,7 @@ export default function Login() {
       // If you want an immediate redirect instead of an on-page message:
       // window.location.href = "/auth/success";
     } catch (err) {
-      console.error(err);
+
       // Optionally redirect to a dedicated error page:
       // window.location.href = "/auth/error";
       setMsg({
@@ -63,7 +60,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="login min-h-screen flex items-center justify-center bg-slate-50">
       <div className="w-full max-w-md bg-white rounded-2xl shadow p-8">
         <h1 className="text-2xl font-semibold mb-2">Sign in</h1>
         <p className="text-sm text-slate-500 mb-6">
@@ -96,7 +93,7 @@ export default function Login() {
         </form>
 
         {msg && (
-          <div
+          <div role="status"
             className={`mt-4 rounded-lg px-3 py-2 text-sm ${
               msg.type === "success"
                 ? "bg-green-50 text-green-700"

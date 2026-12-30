@@ -37,6 +37,9 @@ export async function loadResearch(id, signal) {
   if (!Array.isArray(data?.player_form) || data.player_form.some(p =>
     !p || typeof p.name !== "string" || (p.tier != null && typeof p.tier !== "string")
   )) throw new Error("Invalid player data");
+  const ids = data.player_form.map(p => scalar(p.player_id));
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length)
+    throw new Error("Invalid player identifiers");
   return data;
 }
 
