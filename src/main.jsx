@@ -22,35 +22,49 @@ const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.
  * ---------------------------------------------------- */
 function HomePage() {
   const nav = useNavigate();
-  const [id, setId] = React.useState("demo");
+  const [id, setId] = React.useState("");
   const [list, setList] = React.useState([]);
   const [featured, setFeatured] = React.useState(null);
   const [err, setErr] = React.useState("");
+  const [loadError, setLoadError] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
+  const [attempt, setAttempt] = React.useState(0);
+
+  function tidOf(t) { return String(t?.id ?? t?.slug ?? "").trim(); }
 
   React.useEffect(() => {
-    const url = `${API_BASE}/api/tournaments`;
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    setList([]);
+    setFeatured(null);
+    fetch(`${API_BASE}/api/tournaments`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
-        if (Array.isArray(data?.tournaments) && data.tournaments.length) {
-          setList(data.tournaments);
-          const f = data.tournaments.find((t) => t.featured) || data.tournaments[0];
-          setFeatured(f);
-        } else {
-          setFeatured({ id: "demo", name: "Demo Event", tour: "PGA", date: "This Week", field_strength: 72 });
-        }
+        const rows = Array.isArray(data) ? data : data?.tournaments;
+        if (!Array.isArray(rows)) throw new Error("Invalid tournament response");
+        const tournaments = rows.filter((t) => t && typeof t === "object" && tidOf(t));
+        if (controller.signal.aborted) return;
+        setList(tournaments);
+        setFeatured(tournaments.find((t) => t.featured) || tournaments[0] || null);
       })
       .catch(() => {
-        setFeatured({ id: "demo", name: "Demo Event", tour: "PGA", date: "This Week", field_strength: 72 });
+        if (!controller.signal.aborted) setLoadError("Unable to load tournaments. Please try again.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
-  }, []);
-
-  function tidOf(t) { return t?.id || t?.slug || ""; }
+    return () => controller.abort();
+  }, [attempt]);
 
   function go(e) {
     e.preventDefault();
     const val = id.trim();
     if (!val) return setErr("Enter a tournament ID");
+    setErr("");
     nav(`/research/${encodeURIComponent(val)}`);
   }
 
@@ -60,6 +74,10 @@ function HomePage() {
         <h1 style={styles.title}>🏌️‍♂️ The Lumber Yard</h1>
         <div style={styles.subtitle}>Pick a tournament to research.</div>
       </header>
+
+      {loading && <p role="status">Loading tournaments…</p>}
+      {loadError && <div role="alert" style={styles.error}>{loadError} <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}
+      {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
 
       {featured && (
         <button
@@ -71,7 +89,7 @@ function HomePage() {
             <div style={styles.badge}>{featured.tour || "PGA"}</div>
             <h2 style={styles.featuredTitle}>{featured.name || "Featured Tournament"}</h2>
             <div style={styles.featuredMeta}>
-              <span>{featured.date || "Soon"}</span>
+              <span>{featured.date || featured.start_date || "Date unavailable"}</span>
               {featured.field_strength != null && (
                 <>
                   <span style={{ opacity: 0.7 }}>•</span>
@@ -89,24 +107,14 @@ function HomePage() {
       <form onSubmit={go} style={styles.form}>
         <input
           value={id}
-          onChange={(e) => setId(e.target.value)}
-          placeholder="e.g. demo or 2025-pebble-beach"
+          onChange={(e) => { setId(e.target.value); setErr(""); }}
+          placeholder="Enter a tournament ID"
           style={styles.input}
         />
         <button type="submit" style={styles.button}>Open</button>
       </form>
       {err && <div style={styles.error}>{err}</div>}
 
-      <div style={styles.quickRow}>
-        <button
-          type="button"
-          className="tourney-chip"
-          style={styles.quickButton}
-          onClick={() => setId("demo")}
-        >
-          demo
-        </button>
-      </div>
 
       {!!list.length && (
         <>
@@ -126,7 +134,7 @@ function HomePage() {
                     <div style={styles.cardTitle}>{title}</div>
                     {t.tour && <div style={styles.badge}>{t.tour}</div>}
                   </div>
-                  {t.date && <div style={styles.cardDate}>{t.date}</div>}
+                  {(t.date || t.start_date) && <div>{t.date || t.start_date}</div>}
                   {t.field_strength != null && (
                     <div style={styles.cardMetric}>Field: {t.field_strength}</div>
                   )}
@@ -278,7 +286,7 @@ const styles = {
   cta: { background: "#fff", color: "#111", padding: "10px 14px", borderRadius: 12, fontWeight: 700, border: "1px solid rgba(0,0,0,.06)" },
 
   form: { display: "flex", gap: 10, alignItems: "center", margin: "10px 0 14px" },
-  input: { flex: 1, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
+  input: { flex: 1, minWidth: 0, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
   button: { padding: "12px 18px", borderRadius: 10, border: "1px solid #ddd", background: "#111", color: "#fff", fontWeight: 600, cursor: "pointer" },
   error: { color: "#b00020", marginBottom: 8 },
 
@@ -286,7 +294,7 @@ const styles = {
   quickButton: { padding: "6px 12px", border: "1px solid #ddd", borderRadius: 999, background: "#fafafa", cursor: "pointer" },
 
   sectionTitle: { fontSize: 18, fontWeight: 700, margin: "6px 0 10px" },
-  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 },
+  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 16 },
   card: { background: "#fff", borderRadius: 14, border: "1px solid #eee", boxShadow: "0 1px 3px rgba(0,0,0,0.04)", padding: 16, cursor: "pointer" },
   smallBtn: { padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#fff", cursor: "pointer", fontSize: 12 },
   cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline" },
