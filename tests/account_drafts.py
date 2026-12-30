@@ -20,7 +20,12 @@ def respond(route):
         "auth/request-link": {"ok": True},
         "auth/verify-link": {"ok": True, "token": "fixture"},
         "auth/logout": {"ok": True},
-        "team/7": {"roster": [], "starters": [], "version": 0, "revision": 1,
+        "seasons": [2099],
+        "seasons/2099": {"events": [], "boards": [
+            [{"rank": 1, "manager": 4, "played": 3, "total": 67.5}],
+            [{"rank": 1, "manager": 4, "played": 3, "dropped": 10, "total": 57.5}], [], []]},
+        "team/7": {"season": 2099, "segment": 1, "otherStarts": {"3": 3, "two": 2},
+                   "thisEvent": ["two"], "roster": [], "starters": [], "version": 0, "revision": 1,
                    "round": 1, "teamId": 9, "locked": [], "rosterLocked": False},
         "me": {"ok": True},
         "tournaments": [],
@@ -62,6 +67,9 @@ with sync_playwright() as pw:
     for name in ["First", "Second"] + ["Pick " + str(i) for i in range(3, 9)]:
         page.get_by_role("button", name=name, exact=True).click()
     expect(submit).to_be_disabled()
+    expect(page.get_by_text("3/3 used or reserved · 0 left · Bench only")).to_be_visible()
+    expect(page.get_by_role("button", name="Start Pick 3")).to_be_disabled()
+    expect(page.get_by_role("button", name="Start Second")).to_be_enabled()
     for name in ["First", "Second", "Pick 4", "Pick 7"]:
         page.get_by_role("button", name="Start " + name, exact=True).click()
     expect(page.get_by_role("button", name="Start Pick 3")).to_be_disabled()
@@ -92,6 +100,13 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.get_by_text("23.75", exact=True)).to_be_visible()
     expect(page.get_by_text("R1 · 17.5 / R2 · 0")).to_be_visible()
+    page.goto(base + "/season")
+    expect(page.get_by_text("67.5")).to_be_visible()
+    page.get_by_role("button", name="Segment 1").click()
+    expect(page.get_by_text("57.5")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Segment 2").click()
+    expect(page.get_by_text("No final scores yet.")).to_be_visible()
     assert not errors, errors
     print("Account, draft and leaderboard checks passed")
     browser.close()

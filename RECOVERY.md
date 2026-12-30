@@ -101,3 +101,13 @@ Legacy snapshots retain golf notation. Shared fantasy ranks are provisional.
 ## Season decisions · 2026-12-30
 
 The owner confirmed three segments of 7–10 tournaments, independent cumulative segment standings with one lowest tournament dropped, cumulative overall standings and midseason joins. Show each golfer’s uses and remaining availability in the lineup builder. A golfer can start in three tournaments per manager per segment. Repeated starts in one tournament or captain designation never add another use. Starter withdrawals count, bench-only withdrawals do not. Usage resets by segment, never by a score drop. See backend RULES.md for exact decisions, assumptions and annual schedule status.
+
+## Season screens
+
+/season lists published seasons with overall and three segment views.
+Only finalized tournaments are included. The lineup builder shows saved
+starts, including reservations, and disables starting a golfer used in three
+other events in this segment. Bench-only selection remains possible.
+Late entry requires sign-in and a scheduled, published tournament before
+first tee. The current schedule is intentionally empty pending KY's choices.
+Test via tests/account_drafts.py using a local Vite preview and fixtures.

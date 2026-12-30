@@ -15,6 +15,7 @@ import Login from "./pages/auth/Login.jsx";
 
 // External pages as separate files
 import ResearchPage from "./pages/research/ResearchPage.jsx";
+import Season from "./pages/Season.jsx";
 import LineupBuilder from "./pages/lineup/LineupBuilder.jsx";
 import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
@@ -106,6 +107,7 @@ function HomePage() {
       <header style={styles.header}>
         {signedIn ? <button onClick={logout} style={styles.smallBtn}>Sign out</button>
           : <Link to="/auth/login">Sign in</Link>}
+        <Link style={{marginLeft: 14}} to="/season">Season standings</Link>
         <h1 style={styles.title}>🏌️‍♂️ The Lumber Yard</h1>
         <div style={styles.subtitle}>Pick a tournament to research.</div>
       </header>
@@ -286,6 +288,7 @@ function TournamentRoute({ Page }) {
 }
 
 const router = createBrowserRouter([
+  { path: "/season", element: <Season /> },
   { path: "/", element: <HomePage /> },
   { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
   { path: "/research", element: <Navigate to="/" replace /> },

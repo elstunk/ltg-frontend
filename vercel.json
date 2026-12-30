@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/season", "destination": "/index.html" },
     { "source": "/(research|leaderboard|lineup|auth)/:path*", "destination": "/index.html" }
   ]
 }

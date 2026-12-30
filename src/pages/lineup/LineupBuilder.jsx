@@ -94,6 +94,18 @@ function Roster({ id, data }) {
   const count = (players, list) => players.filter(p => list.includes(p.player_id)).length;
   const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
+  const exhausted = pid => team?.otherStarts?.[pid] >= 3;
+  async function join() {
+    setBusy(true);
+    try {
+      const response = await fetch(API_BASE + "/api/team/" + encodeURIComponent(id) + "/join", {
+        method: "POST", headers: { Authorization: "Bearer " + localStorage.getItem("ltg_session") }
+      });
+      if (response.ok) location.reload();
+      else setMessage(response.status === 401 ? "Sign in again before joining." : "This event is unavailable.");
+    } catch { setMessage("Unable to join. Please retry."); }
+    finally { setBusy(false); }
+  }
   async function submit() {
     setBusy(true);
     try {
@@ -108,7 +120,8 @@ function Roster({ id, data }) {
         setMessage(result.error || "Entry not confirmed. Draft retained.");
         return;
       }
-      setTeam({ ...team, version: result.version, roster, starters, captain });
+      setTeam({ ...team, version: result.version, roster, starters, captain,
+        otherStarts: result.otherStarts || team.otherStarts, thisEvent: result.thisEvent || team.thisEvent });
       setMessage("Lineup saved.");
     } catch { setMessage("Entry not confirmed. Draft retained."); }
     finally { setBusy(false); }
@@ -118,7 +131,11 @@ function Roster({ id, data }) {
       Starters carry over each round. Each golfer locks at their own tee time.</p>
     <p>Choose one captain before the tournament starts. Your captain earns 1.25× points, including finish bonuses.</p>
     <p role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
-    {!team && <p><Link to="/auth/login">Sign in</Link> with an active team to save a lineup.</p>}
+    {team?.season && <p><Link to="/season">{team.season} · Segment {team.segment}</Link> · Three starts per golfer.
+      Saved starts reserve a use. Benching all rounds costs no use.</p>}
+    {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
+      <button disabled={busy} style={styles.primaryBtn} onClick={join}>Join tournament</button>}
+    {!team && !localStorage.getItem("ltg_session") && <p><Link to="/auth/login">Sign in</Link> with an active team to save a lineup.</p>}
     {groups.map(({ tier, players }) => {
       const max = limits[tier];
       const picked = count(players, roster);
@@ -130,14 +147,19 @@ function Roster({ id, data }) {
             const pid = p.player_id;
             const on = roster.includes(pid);
             const start = starters.includes(pid);
+            const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
             return <div key={pid} style={{ ...styles.row, ...(on ? styles.rowChosen : {}) }}>
               <button style={styles.secondaryBtn} aria-pressed={on} disabled={busy || frozen || locked(p) ||
                 (!on && (picked >= max || p.withdrawn))} onClick={() => toggle(pid, false)}>
                 {p.name}{p.withdrawn ? " · Withdrawn" : ""}
               </button>
+              {team?.season && <div style={{margin:"6px 0",fontSize:14}}>
+                {used}/3 used or reserved · {Math.max(0,3-used)} left
+                {exhausted(pid) ? " · Bench only" : team.thisEvent?.includes(pid) ? " · This event included" : ""}
+              </div>}
               {on && <button style={styles.primaryBtn} aria-pressed={start}
                 aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
-                disabled={busy || locked(p) || (!start && (starting >= max / 2 || p.withdrawn))}>
+                disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || p.withdrawn))}>
                 {start ? "Starting" : "Bench"}
               </button>}
               {on && <label style={{display:"flex", alignItems:"center", gap:6, minHeight:44}}>
@@ -154,7 +176,7 @@ function Roster({ id, data }) {
       </section>;
     })}
     {message && <p role="alert">{message}</p>}
-    <button disabled={!team || busy || !complete || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
+    <button disabled={!team || busy || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
     <button disabled={busy} style={styles.secondaryBtn} onClick={() => {
       setDraft({ roster: team?.roster || [], starters: team?.starters || [], captain: team?.captain ?? null });
