@@ -111,3 +111,6 @@ other events in this segment. Bench-only selection remains possible.
 Late entry requires sign-in and a scheduled, published tournament before
 first tee. The current schedule is intentionally empty pending KY's choices.
 Test via tests/account_drafts.py using a local Vite preview and fixtures.
+
+Tournament ties use higher captain points including weighted finish bonuses.
+Show captain_points as part of total. Retain shared ranks if both match.

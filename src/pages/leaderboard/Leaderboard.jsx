@@ -107,7 +107,7 @@ export default function Leaderboard() {
       </div>
 
       {err && rows.length > 0 && <p role="alert">Refresh failed. Showing previous standings.</p>}
-      {points && <p>{data.final ? "Finish bonuses included" : "Round points only · finish bonuses pending"}. Captain multiplier included.</p>}
+      {points && <p>{data.final ? "Finish bonuses included" : "Round points only · finish bonuses pending"}. Higher captain points break ties.</p>}
       {/* Table */}
       <div className="results" tabIndex={0} style={styles.card}>
         <div style={styles.table.header}>
@@ -125,7 +125,8 @@ export default function Leaderboard() {
             <div>
               <div style={{ fontWeight: 600 }}>{typeof r.user?.name === "string" && !r.user.name.includes("@") ? r.user.name : "Anonymous"}</div>
             </div>
-            <div style={{ textAlign: "right" }}>{points ? r.total : fmtScore(r.total)}</div>
+            <div style={{ textAlign: "right" }}>{points ? r.total : fmtScore(r.total)}
+              {points && Number.isFinite(r.captain_points) && <small style={{display:"block"}}>Captain: {r.captain_points}</small>}</div>
             <div>{points ? r.bonus : r.tiebreaker ?? "—"}</div>
             <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" }}>{r.entry_id}</div>
             <div style={{ color: "#333" }}>{points ? r.daily.map((v,i) => "R" + (i+1) + " · " + v).join(" / ") : fmtPicks(r.picks)}</div>

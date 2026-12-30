@@ -96,9 +96,9 @@ with sync_playwright() as pw:
     expect(page.locator("body")).not_to_contain_text("@")
     page.route("**/api/leaderboard/7", lambda route: route.fulfill(json={
         "scoring": "ltg", "final": True, "leaderboard": [
-            {"entry_id": 7, "rank": 1, "total": 23.75, "bonus": 6.25, "daily": [17.5, 0]}]}))
+            {"entry_id": 7, "rank": 1, "total": 23.75, "captain_points": 23.75, "bonus": 6.25, "daily": [17.5, 0]}]}))
     page.reload()
-    expect(page.get_by_text("23.75", exact=True)).to_be_visible()
+    expect(page.get_by_text("Captain: 23.75", exact=True)).to_be_visible()
     expect(page.get_by_text("R1 · 17.5 / R2 · 0")).to_be_visible()
     page.goto(base + "/season")
     expect(page.get_by_text("67.5")).to_be_visible()
