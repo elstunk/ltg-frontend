@@ -22,3 +22,18 @@ Run npm ci and npm run build. Start npm run preview -- --host 127.0.0.1 on port 
 GET /api/tournaments returned HTTP 500. Render logged “Connection terminated unexpectedly” during the query. No managed Postgres instance appeared in the connected workspace. Confirm the intended database provider and service binding privately, then verify connectivity and the tournaments table including start_date. An empty resource listing does not prove data loss. Do not reseed or replace the database as a diagnostic.
 
 The inspected server has no registered research, lineup submission or magic-link handlers. Confirm deployed routes and the leaderboard snapshot schema before enabling end-to-end acceptance. Verify a real tournament and player field, draft isolation and standings on staging. Test authentication and submission only with approved test data. Keep the PR in draft pending these checks.
+
+## Follow-up with the development database
+
+The separate backend PR elstunk/ltg-backend#1 adds field-only research.
+The Neon development database contains ESPN's completed 2026 Masters, PGA
+Championship, U.S. Open and The Open. The frontend displays a searchable
+field without invented research stats. The lineup page blocks field-only data.
+The live API and production database binding have not changed.
+
+Build with VITE_API_URL set to the development API origin. Start Vite preview
+on 127.0.0.1 port 4174 and run python tests/major_fields.py. This read-only
+test expects the four imported events, verifies field counts, searches the
+Masters and checks the lineup restriction at 320 and 1280 pixels. The cloud
+test used the Fastify route modules with a temporary Neon HTTPS query adapter.
+Standard pg connectivity was checked separately against local Postgres.

@@ -13,8 +13,8 @@ export function tournamentsFrom(data) {
     const id = scalar(row?.id) || scalar(row?.slug);
     if (!id || id === "." || id === ".." || tournaments.has(id)) continue;
     tournaments.set(id, {
-      id, name: scalar(row.name) || scalar(row.title) || id,
-      date: scalar(row.date) || scalar(row.start_date),
+      id, completed: row.status === "completed", name: scalar(row.name) || scalar(row.title) || id,
+      date: scalar(row.date) || scalar(row.start_date).split("T")[0],
       tour: scalar(row.tour), featured: row.featured === true,
       field_strength: scalar(row.field_strength?.metric ?? row.field_strength) || null,
     });

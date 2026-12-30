@@ -32,6 +32,7 @@ export default function ResearchPage() {
     let rows = [...data.player_form];
     if (tier !== "all") rows = rows.filter((p) => (p.tier || "").toUpperCase() === tier);
     if (q) rows = rows.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+    if (data.field_only) return rows;
     rows.sort((a, b) => {
       const A = a[sortKey];
       const B = b[sortKey];
@@ -68,6 +69,27 @@ export default function ResearchPage() {
       <div style={styles.wrap}>
         <Header id={id} />
         <div style={styles.card}>Loading research…</div>
+      </div>
+    );
+  }
+
+  if (data.field_only) {
+    return (
+      <div style={styles.wrap}>
+        <Header id={id} meta={data.meta} />
+        <section style={styles.card}>
+          <h2>Tournament field</h2>
+          <p>{data.meta?.start_date?.slice(0, 10)} · {data.meta?.status} · ESPN</p>
+          <input aria-label="Search players" placeholder="Search players…" value={q}
+            onChange={e => setQ(e.target.value)} style={styles.input} />
+          <p role="status">{players.length} of {data.player_form.length} players</p>
+          {players.map(p => (
+            <div key={p.player_id} style={{ display: "flex", justifyContent: "space-between",
+              gap: 12, padding: "10px 0", borderTop: "1px solid #eee" }}>
+              <strong>{p.name}</strong><span>{p.country}</span>
+            </div>
+          ))}
+        </section>
       </div>
     );
   }

@@ -115,11 +115,11 @@ export default function LineupBuilder() {
     );
   }
 
-  if (data?.unavailable || data?.player_form.length === 0) {
+  if (data?.field_only || data?.unavailable || data?.player_form.length === 0) {
     return (
       <div style={styles.wrap}>
         <Header id={id} meta={data.meta} />
-        <p role="status">Player data is unavailable for this tournament.</p>
+        <p role="status">{data.field_only ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}</p>
         <Link to="/">Choose another tournament</Link>
       </div>
     );
