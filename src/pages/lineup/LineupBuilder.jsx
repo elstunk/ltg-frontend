@@ -27,6 +27,8 @@ export default function LineupBuilder() {
           signal, headers: { Authorization: "Bearer " + token }
         });
         if (res.ok) team = await res.json();
+        else if (res.status === 401 && localStorage.getItem("ltg_session") === token)
+          localStorage.removeItem("ltg_session");
         else if (![401,409].includes(res.status)) throw new Error("Unable to load team. Please retry.");
       }
       if (!signal.aborted) setData({ ...research, team });
@@ -151,7 +153,7 @@ function Roster({ id, data }) {
       Saved starts reserve a use. Benching all rounds costs no use.</p>}
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
       <button disabled={busy} style={styles.primaryBtn} onClick={join}>Join tournament</button>}
-    {!team && !localStorage.getItem("ltg_session") && <p><Link to="/auth/login">Sign in</Link> with an active team to save a lineup.</p>}
+    {!team && !localStorage.getItem("ltg_session") && <p><Link to={`/auth/login?event=${encodeURIComponent(id)}`}>Sign in</Link> to join or save your lineup.</p>}
     {groups.map(({ tier, players }) => {
       const max = limits[tier];
       const picked = count(players, roster);

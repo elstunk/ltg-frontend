@@ -162,3 +162,15 @@ The ram golfer and wordmark are the lead reference for future artwork. The refer
 images are visible in chat. The original image files are not in the repository.
 Keep the roster comparison mockup as a design reference when revisiting that
 feature. The example names, totals, and labels are concept copy.
+
+### Return to the tournament after sign-in
+
+The lineup's sign-in link carries the event ID. The backend adds a valid numeric
+ID to the email-link fragment and successful verification returns the browser to
+the lineup. Home sign-ins and older email links still open The Lumber Yard. A
+stale session rejected by the team endpoint returns the lineup to the sign-in state.
+
+The disposable mobile test now starts at the tournament list with a stale session,
+picks a golfer, follows the fake sign-in link and checks that the draft survives.
+It publishes two final results and checks 92.5 overall versus 67.5 after the
+segment drop. Reverting either sign-in change falls back to opening the homepage.

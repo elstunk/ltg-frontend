@@ -1,7 +1,9 @@
 import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 
 export default function Login() {
+  const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -22,7 +24,7 @@ export default function Login() {
       const res = await fetch(`${API_BASE}/api/auth/request-link`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, event: params.get("event") ?? undefined }),
       });
 
       if (!res.ok) {

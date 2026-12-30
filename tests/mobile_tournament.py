@@ -27,9 +27,10 @@ try:
         def button(name):
             return page.get_by_role('button', name=name, exact=True)
 
-        def join(n):
-            page.goto(base+'/lineup/'+str(n))
-            button('fixture0').click()
+        def join(n, from_sign_in=False):
+            if not from_sign_in:
+                page.goto(base+'/lineup/'+str(n))
+                button('fixture0').click()
             button('Join tournament').click()
             expect(page.get_by_role('status')).to_contain_text('Round 1')
             expect(button('fixture0')).to_have_attribute('aria-pressed', 'true')
@@ -41,15 +42,24 @@ try:
             expect(page.get_by_role('alert')).to_have_text('Lineup saved.')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
-        page.goto(base+'/auth/login')
+        page.goto(base)
+        page.evaluate("localStorage.setItem('ltg_session', 'expired-fixture')")
+        event_card = page.locator('.tourney-card').filter(has_text='Local Open 1').filter(
+            has=button('Build lineup'))
+        event_card.get_by_role('button', name='Build lineup').click()
+        expect(page).to_have_url(base+'/lineup/1')
+        button('fixture0').click()
+        page.get_by_role('link', name='Sign in', exact=True).click()
+        expect(page).to_have_url(base+'/auth/login?event=1')
         page.get_by_label('Email', exact=True).fill('mobile@example.invalid')
         page.get_by_role('button').click()
         expect(page.get_by_role('status')).to_contain_text('sent')
         command('login')
         page.goto(api+'/fixture-link')
-        expect(button('Sign out')).to_be_visible()
+        expect(page).to_have_url(base+'/lineup/1')
+        expect(button('fixture0')).to_have_attribute('aria-pressed', 'true')
         for event in range(1, 4):
-            join(event)
+            join(event, from_sign_in=event == 1)
             for i in [1,3,4,5,6,7,8]:
                 button('fixture'+str(i)).click()
             for i in [0,3,4,7]:
@@ -74,12 +84,13 @@ try:
                 command('finish')
                 page.goto(base+'/leaderboard/1')
                 expect(page.get_by_text('Captain: 67.5')).to_be_visible()
+        command('finish-second')
         join(4)
         expect(button('Start fixture0')).to_be_disabled()
-        page.goto(base+'/season')
-        expect(page.get_by_text('67.5', exact=True)).to_be_visible()
+        page.get_by_role('link', name='2099 · Segment 1').click()
+        expect(page.locator('tbody strong')).to_have_text('92.5')
         button('Segment 1').click()
-        expect(page.locator('tbody strong')).to_have_text('0')
+        expect(page.locator('tbody strong')).to_have_text('67.5')
         assert not errors, errors
         browser.close()
         print('Mobile tournament passed')

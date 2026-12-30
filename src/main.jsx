@@ -212,9 +212,14 @@ function Verify() {
   const nav = useNavigate();
   const [status, setStatus] = React.useState("loading");
   const pending = React.useRef(null);
+  const destination = React.useRef("/");
   React.useEffect(() => {
     if (!pending.current) {
-      const token = new URLSearchParams(location.hash.slice(1)).get("token")
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const event = fragment.get("event");
+      if (event && /^[1-9][0-9]{0,9}$/.test(event) && Number(event) <= 2147483647)
+        destination.current = `/lineup/${event}`;
+      const token = fragment.get("token")
         || new URLSearchParams(location.search).get("token");
       history.replaceState(history.state, "", location.pathname);
       if (!token) { setStatus("missing"); return; }
@@ -229,7 +234,7 @@ function Verify() {
       if (!active) return;
       if (!data?.ok || typeof data.token !== "string" || !data.token) return setStatus("invalid");
       localStorage.setItem("ltg_session", data.token);
-      nav("/", { replace: true });
+      nav(destination.current, { replace: true });
     }).catch(() => { if (active) setStatus("error"); });
     return () => { active = false; };
   }, [nav]);
