@@ -106,7 +106,7 @@ function HomePage() {
             </div>
           </div>
           <div>
-            <div style={styles.cta}>{featured.completed ? "View field →" : "Open Research →"}</div>
+            <div style={styles.cta}>{featured.upcoming ? "Tournament details →" : featured.completed ? "View field →" : "Open Research →"}</div>
           </div>
         </button>
       )}
@@ -141,7 +141,7 @@ function HomePage() {
                     <div style={styles.cardTitle}><Link to={`/research/${encodeURIComponent(tid)}`}>{title}</Link></div>
                     {t.tour && <div style={{ ...styles.badge, color: "#444" }}>{t.tour}</div>}
                   </div>
-                  {(t.date || t.start_date) && <div>{t.date || t.start_date}{t.completed && " · Completed"}</div>}
+                  {(t.date || t.start_date) && <div>{t.date || t.start_date}{t.completed ? " · Completed" : t.upcoming ? " · Upcoming" : ""}</div>}
                   {t.field_strength != null && (
                     <div style={styles.cardMetric}>Field: {t.field_strength}</div>
                   )}
@@ -152,8 +152,8 @@ function HomePage() {
                     >
                       Leaderboard
                     </button>
-                    {t.completed ? (
-                      <button style={styles.smallBtn} onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}>View field</button>
+                    {t.completed || t.upcoming ? (
+                      <button style={styles.smallBtn} onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}>{t.upcoming ? "Details" : "View field"}</button>
                     ) : (
                     <button
                       onClick={(e) => { e.stopPropagation(); nav(`/lineup/${encodeURIComponent(tid)}`); }}

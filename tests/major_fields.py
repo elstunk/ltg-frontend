@@ -19,6 +19,7 @@ with sync_playwright() as pw:
             if name == "Masters Tournament":
                 page.get_by_label("Search players").fill("mcilroy")
                 expect(page.get_by_text("Rory McIlroy")).to_be_visible()
+                expect(page.get_by_text("R1 · 67", exact=True)).to_be_visible()
                 expect(page.get_by_role("status")).to_have_text("1 of 91 players")
                 page.goto(page.url.replace("/research/", "/lineup/"))
                 expect(page.get_by_role("status")).to_contain_text("read-only")

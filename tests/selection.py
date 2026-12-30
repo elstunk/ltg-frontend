@@ -2,7 +2,7 @@
 import os
 from playwright.sync_api import sync_playwright, expect
 
-BASE = "http://127.0.0.1:4173"
+BASE = os.getenv("PREVIEW_URL", "http://127.0.0.1:4173")
 event = {"id": "a & b", "title": "Invitational" * 4, "start_date": "2026-01-12", "featured": True}
 entry = {"entry_id": 12, "user": {"name": "Test entry"}, "rank": 1}
 players = [{"name": "Test player", "tier": "A", "player_id": "p1"}]
@@ -86,6 +86,15 @@ with sync_playwright() as pw:
         page.get_by_label("Tournament ID").fill("  a & b  ")
         page.get_by_role("button", name="Open", exact=True).click()
         expect(page.get_by_text("Test player")).to_be_visible()
+        replies["/api/tournaments"] = (200, [dict(event, status="upcoming", espn_id="1")])
+        replies["/api/tournament/a%20%26%20b/research"] = (200, {
+            "meta": {"name": event["title"], "status": "upcoming"},
+            "field_only": True, "player_form": []
+        })
+        page.goto(BASE)
+        page.locator(".featured").click()
+        expect(page.get_by_role("status")).to_contain_text("Field pending")
+        fits(page)
         assert not errors, errors
         print(width, "passed")
         page.close()

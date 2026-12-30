@@ -58,7 +58,10 @@ export default function ResearchPage() {
     return (
       <div style={styles.wrap}>
         <Header id={id} meta={data.meta} />
-        <p role="status">Player data is unavailable for this tournament.</p>
+        {data.meta?.start_date && <p>{data.meta.start_date.slice(0, 10)} – {data.meta.end_date?.slice(0, 10)}</p>}
+        <p role="status">{data.field_only && data.meta?.status === "upcoming"
+          ? "Field pending. Check back when the player list is published."
+          : "Player data is unavailable for this tournament."}</p>
         <Link to="/">Choose another tournament</Link>
       </div>
     );
@@ -86,7 +89,15 @@ export default function ResearchPage() {
           {players.map(p => (
             <div key={p.player_id} style={{ display: "flex", justifyContent: "space-between",
               gap: 12, padding: "10px 0", borderTop: "1px solid #eee" }}>
-              <strong>{p.name}</strong><span>{p.country}</span>
+              <div>
+                <strong>{p.name}</strong>
+                {!!p.rounds?.length && (
+                  <div style={{ fontSize: 14, marginTop: 6, display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    {p.rounds.map(r => <span key={r.round}>R{r.round} · {r.strokes}</span>)}
+                  </div>
+                )}
+              </div>
+              <span>{p.country}</span>
             </div>
           ))}
         </section>

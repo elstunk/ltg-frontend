@@ -37,3 +37,21 @@ test expects the four imported events, verifies field counts, searches the
 Masters and checks the lineup restriction at 320 and 1280 pixels. The cloud
 test used the Fastify route modules with a temporary Neon HTTPS query adapter.
 Standard pg connectivity was checked separately against local Postgres.
+
+## Schedule and research follow-up
+
+The development Fastify server now supports Neon HTTPS directly. The homepage
+shows live events, then nearest upcoming events, then completed results.
+An upcoming ESPN event without a field shows a pending message. Historical
+scores are reported round strokes. The integration test checks the 2026
+Masters first round for McIlroy. PREVIEW_URL can override each test server.
+
+### Rules evidence
+
+The current LineupBuilder stores a single player per visible tier and checks
+that every visible tier has a selection. A through D appear in examples and
+display ordering. The older backend routes/lineup.js accepts a tiebreaker
+but data/mock.js assigns a placeholder total. Neither establishes the approved
+tier count, tier assignment, scoring, tie resolution, lock times, treatment
+of cuts or withdrawals, or league defaults. Keep field-only events read-only
+until the original rule decisions are available.
