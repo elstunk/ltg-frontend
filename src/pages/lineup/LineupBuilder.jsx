@@ -71,12 +71,38 @@ function Roster({ id, data }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(Date.now);
+  const [fieldUpdate, setFieldUpdate] = useState(null);
+  const finished = data.meta?.status === "completed";
+  useEffect(() => {
+    if (!team || finished) return;
+    const controller = new AbortController();
+    async function check() {
+      const token = localStorage.getItem("ltg_session");
+      if (!token) return;
+      try {
+        const res = await fetch(API_BASE + "/api/team/" + encodeURIComponent(id), {
+          signal: controller.signal, headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) return;
+        const latest = await res.json();
+        if (!controller.signal.aborted &&
+          (latest.revision !== team.revision || latest.version !== team.version || latest.round !== team.round))
+          setFieldUpdate(latest);
+      } catch { /* Retry on the next check without interrupting the draft. */ }
+    }
+    const interval = setInterval(check, 30000);
+    return () => { clearInterval(interval); controller.abort(); };
+  }, [id, team, finished]);
   useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(clock);
   }, []);
   const frozen = team?.rosterLocked || Date.parse(team?.startsAt) <= now;
-  const locked = p => team?.locked.includes(p.player_id) || Date.parse(p.tee_time) <= now;
+  const locked = p => team?.locked.includes(p.player_id) || Date.parse(p.tee_time) <= now ||
+    Boolean(team && frozen && !Number.isFinite(Date.parse(p.tee_time)) && !team.noTeeBench?.includes(p.player_id));
+  const golferStatus = fieldUpdate ?? team;
+  const status = p => p.withdrawn || golferStatus?.withdrawn?.includes(p.player_id) ? "Withdrawn"
+    : golferStatus?.cut?.includes(p.player_id) ? "Missed cut" : "";
   useEffect(() => {
     try {
       if (roster.length) localStorage.setItem(key, JSON.stringify({
@@ -97,6 +123,16 @@ function Roster({ id, data }) {
   const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   const exhausted = pid => team?.otherStarts?.[pid] >= 3;
+  function replacements(player, players) {
+    if (!team || finished || fieldUpdate || locked(player) || !starters.includes(player.player_id)) return [];
+    return players.filter(p => roster.includes(p.player_id) && !starters.includes(p.player_id) &&
+      !status(p) && !locked(p) && !exhausted(p.player_id));
+  }
+  function swap(outgoing, incoming, players) {
+    if (busy || !replacements(outgoing, players).includes(incoming)) return;
+    setDraft({...draft, starters: starters.map(id => id === outgoing.player_id ? incoming.player_id : id)});
+    setMessage("Swap ready. Submit Lineup to save it.");
+  }
   async function join() {
     setBusy(true);
     try {
@@ -154,6 +190,27 @@ function Roster({ id, data }) {
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
       <button disabled={busy} style={styles.primaryBtn} onClick={join}>Join tournament</button>}
     {!team && !localStorage.getItem("ltg_session") && <p><Link to={`/auth/login?event=${encodeURIComponent(id)}`}>Sign in</Link> to join or save your lineup.</p>}
+    {fieldUpdate && <div className="lineup-alert" role="alert">
+      Lineup or golfer status changed. Refresh before saving.
+      <button onClick={() => location.reload()}>Refresh lineup</button>
+    </div>}
+    {team && groups.some(({players}) => players.some(p => roster.includes(p.player_id) && status(p))) &&
+      <section className="lineup-alert" aria-labelledby="golfer-status-heading">
+        <h2 id="golfer-status-heading">Golfer alerts</h2>
+        {groups.flatMap(({players}) => players.filter(p => roster.includes(p.player_id) && status(p)).map(p => {
+          const options = replacements(p, players);
+          return <div key={p.player_id} className="lineup-alert-golfer">
+            <strong>{p.name} · {status(p)}</strong>
+            {!frozen && status(p) === "Withdrawn" &&
+              <p>Replace this golfer on your roster before the tournament starts.</p>}
+            {starters.includes(p.player_id) && !finished && !fieldUpdate &&
+              (options.length ? <div className="ltg-actions">
+                {options.map(other => <button key={other.player_id} disabled={busy}
+                  onClick={() => swap(p, other, players)}>Swap in {other.name}</button>)}
+              </div> : <p>No eligible same-tier bench golfer can swap in before tee lock.</p>)}
+          </div>;
+        }))}
+      </section>}
     {groups.map(({ tier, players }) => {
       const max = limits[tier];
       const picked = count(players, roster);
@@ -168,8 +225,8 @@ function Roster({ id, data }) {
             const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
             return <div key={pid} className="lineup-player" data-selected={on}>
               <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || locked(p) ||
-                (!on && (picked >= max || p.withdrawn))} onClick={() => toggle(pid, false)}>
-                {p.name}{p.withdrawn ? " · Withdrawn" : ""}<span aria-hidden="true">{on ? "✓" : "+"}</span>
+                (!on && (picked >= max || status(p)))} onClick={() => toggle(pid, false)}>
+                {p.name}{status(p) && " · " + status(p)}<span aria-hidden="true">{on ? "✓" : "+"}</span>
               </button>
               {team?.season && <div style={{margin:"6px 0",fontSize:14}}>
                 {used}/3 used or reserved · {Math.max(0,3-used)} left
@@ -177,12 +234,12 @@ function Roster({ id, data }) {
               </div>}
               {on && <div className="ltg-actions lineup-roles"><button className="lineup-start" aria-pressed={start}
                 aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
-                disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || p.withdrawn))}>
+                disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || status(p)))}>
                 {start ? "Starting" : "Bench"}
               </button>
               <label className="lineup-captain">
                 <input type="radio" name="captain" aria-label={"Captain " + p.name}
-                  disabled={busy || frozen || p.withdrawn} checked={captain === pid}
+                  disabled={busy || frozen || Boolean(status(p))} checked={captain === pid}
                   onChange={() => { setDraft({...draft, captain: pid}); setMessage(""); }} />
                 Captain · 1.25×
               </label></div>}
@@ -195,7 +252,7 @@ function Roster({ id, data }) {
     })}
     <div className="lineup-footer">
     {message && <p role="alert">{message}</p>}
-    <button disabled={!team || busy || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
+    <button disabled={!team || busy || fieldUpdate || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => status(p) === "Withdrawn" && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
     <button disabled={busy} style={styles.secondaryBtn} onClick={() => {
       setDraft({ roster: team?.roster || [], starters: team?.starters || [], captain: team?.captain ?? null });

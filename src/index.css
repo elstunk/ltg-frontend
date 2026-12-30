@@ -171,3 +171,16 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .season table { background: var(--ltg-cream); }
 .season th { background: var(--ltg-olive); color: white; }
 .season td:last-child { color: var(--pine); }
+
+.lineup-alert {
+  margin: 16px 0;
+  padding: 12px;
+  background: var(--ltg-cream);
+  border: 1px solid #ae7830;
+  border-left: 4px solid #ae7830;
+  border-radius: 10px;
+}
+.lineup-alert h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.lineup-alert-golfer + .lineup-alert-golfer { margin-top: 10px; }
+.lineup-alert p { margin: 4px 0; }
+.lineup-alert button { margin-top: 6px; }

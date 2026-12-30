@@ -174,3 +174,17 @@ The disposable mobile test now starts at the tournament list with a stale sessio
 picks a golfer, follows the fake sign-in link and checks that the draft survives.
 It publishes two final results and checks 92.5 overall versus 67.5 after the
 segment drop. Reverting either sign-in change falls back to opening the homepage.
+
+### Golfer alerts and bench swaps
+
+The lineup shows confirmed cuts and withdrawals for rostered golfers. When an
+affected starter can be changed, the alert lists eligible same-tier bench
+golfers and offers a one-tap draft swap. Submit Lineup saves the swap. The
+roster and captain are preserved. A pre-start withdrawal still calls for a
+roster replacement. The builder checks periodically for a new team or field
+revision and prompts for a refresh before a stale lineup can be submitted.
+
+The disposable mobile fixture checks pre-start withdrawal guidance, a confirmed
+cut without a next-round tee time, a locked bench option, and a post-start
+withdrawal. It saves both swaps and verifies that processing player status
+preserves the captain's published score.
