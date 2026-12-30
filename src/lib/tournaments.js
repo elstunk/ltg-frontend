@@ -55,5 +55,5 @@ export function leaderboardFrom(data) {
   if (!Array.isArray(rows) || rows.some(row => row?.entry_id == null)) {
     throw new Error("Leaderboard entries unavailable");
   }
-  return { leaderboard: rows, updated_at };
+  return { leaderboard: rows, updated_at, scoring: data?.scoring, final: data?.final };
 }

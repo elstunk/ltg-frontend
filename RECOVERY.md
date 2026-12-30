@@ -90,3 +90,10 @@ as a partial roster. Enrolled team drafts are scoped by team and tournament.
 Only explicitly provisioned teams can save through backend PR 2. No odds,
 tee times, alerts or scores are synthesized. Refresh after round changes.
 Run tests/account_drafts.py for the mobile eight-golfer draft flow.
+
+## Captain and scoring
+
+The roster requires a captain before submission. The captain locks with the roster.
+Backend RULES.md defines scoring. Boards marked scoring=ltg display exact points,
+daily contributions and finish bonuses with captain weighting already applied.
+Legacy snapshots retain golf notation. Shared fantasy ranks are provisional.

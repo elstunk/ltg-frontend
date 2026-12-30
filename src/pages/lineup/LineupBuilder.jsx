@@ -63,9 +63,9 @@ function Roster({ id, data }) {
         String(v) === String(p.player_id))).slice(0, limits[tier]).map(p => p.player_id);
     });
     const starters = roster.filter(pid => Array.isArray(source.starters) && source.starters.includes(pid));
-    return { roster, starters };
+    return { roster, starters, captain: roster.includes(source.captain) ? source.captain : null };
   });
-  const { roster, starters } = draft;
+  const { roster, starters, captain } = draft;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(Date.now);
@@ -78,21 +78,21 @@ function Roster({ id, data }) {
   useEffect(() => {
     try {
       if (roster.length) localStorage.setItem(key, JSON.stringify({
-        roster, starters, round: team?.round, version: team?.version, revision: team?.revision
+        roster, starters, captain, round: team?.round, version: team?.version, revision: team?.revision
       }));
       else localStorage.removeItem(key);
     } catch { setMessage("Local draft storage unavailable."); }
-  }, [key, roster, starters, team]);
+  }, [key, roster, starters, captain, team]);
 
   function toggle(pid, starting) {
     setMessage("");
     const flip = list => list.includes(pid) ? list.filter(v => v !== pid) : [...list, pid];
-    setDraft(starting ? { roster, starters: flip(starters) } : {
-      roster: flip(roster), starters: starters.filter(v => v !== pid)
+    setDraft(starting ? { roster, captain, starters: flip(starters) } : {
+      captain: captain === pid ? null : captain, roster: flip(roster), starters: starters.filter(v => v !== pid)
     });
   }
   const count = (players, list) => players.filter(p => list.includes(p.player_id)).length;
-  const complete = groups.every(({ tier, players }) =>
+  const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   async function submit() {
     setBusy(true);
@@ -100,7 +100,7 @@ function Roster({ id, data }) {
       const res = await fetch(API_BASE + "/api/lineup/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("ltg_session") },
-        body: JSON.stringify({ tournament_id: id, roster, starters, round: team.round,
+        body: JSON.stringify({ tournament_id: id, roster, starters, captain, round: team.round,
           version: team.version, revision: team.revision })
       });
       const result = await res.json();
@@ -108,7 +108,7 @@ function Roster({ id, data }) {
         setMessage(result.error || "Entry not confirmed. Draft retained.");
         return;
       }
-      setTeam({ ...team, version: result.version, roster, starters });
+      setTeam({ ...team, version: result.version, roster, starters, captain });
       setMessage("Lineup saved.");
     } catch { setMessage("Entry not confirmed. Draft retained."); }
     finally { setBusy(false); }
@@ -116,6 +116,7 @@ function Roster({ id, data }) {
   return <>
     <p><strong>Tiers are locked once released.</strong> Your roster locks when the tournament starts.
       Starters carry over each round. Each golfer locks at their own tee time.</p>
+    <p>Choose one captain before the tournament starts. Your captain earns 1.25× points, including finish bonuses.</p>
     <p role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
     {!team && <p><Link to="/auth/login">Sign in</Link> with an active team to save a lineup.</p>}
     {groups.map(({ tier, players }) => {
@@ -139,6 +140,12 @@ function Roster({ id, data }) {
                 disabled={busy || locked(p) || (!start && (starting >= max / 2 || p.withdrawn))}>
                 {start ? "Starting" : "Bench"}
               </button>}
+              {on && <label style={{display:"flex", alignItems:"center", gap:6, minHeight:44}}>
+                <input type="radio" name="captain" aria-label={"Captain " + p.name}
+                  disabled={busy || frozen || p.withdrawn} checked={captain === pid}
+                  onChange={() => { setDraft({...draft, captain: pid}); setMessage(""); }} />
+                Captain · 1.25×
+              </label>}
               {p.tee_time && <div>{locked(p) ? "Locked" : new Date(p.tee_time).toLocaleString()}</div>}
               {p.last8_avg != null && <div>L8 {fmt(p.last8_avg)} · Trend {fmt(p.last4_trend)} · Cuts {p.cuts_made ?? "–"}</div>}
             </div>;
@@ -150,7 +157,7 @@ function Roster({ id, data }) {
     <button disabled={!team || busy || !complete || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
     <button disabled={busy} style={styles.secondaryBtn} onClick={() => {
-      setDraft({ roster: team?.roster || [], starters: team?.starters || [] });
+      setDraft({ roster: team?.roster || [], starters: team?.starters || [], captain: team?.captain ?? null });
       setMessage("");
     }}>Clear Draft</button>
   </>;

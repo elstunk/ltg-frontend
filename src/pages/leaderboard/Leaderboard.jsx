@@ -59,6 +59,7 @@ export default function Leaderboard() {
     return () => clearInterval(t);
   }, [poll, id]);
 
+  const points = data?.scoring === "ltg";
   const rows = useMemo(() => {
     const items = data?.leaderboard || [];
     const sorted = [...items].sort((a, b) => {
@@ -83,7 +84,7 @@ export default function Leaderboard() {
           <select value={sortKey} onChange={e => setSortKey(e.target.value)} style={styles.input}>
             <option value="rank">Rank</option>
             <option value="total">Total</option>
-            <option value="tiebreaker">Tiebreaker</option>
+            {points ? <option value="bonus">Bonus</option> : <option value="tiebreaker">Tiebreaker</option>}
             <option value="entry_id">Entry ID</option>
           </select>
         </div>
@@ -106,15 +107,16 @@ export default function Leaderboard() {
       </div>
 
       {err && rows.length > 0 && <p role="alert">Refresh failed. Showing previous standings.</p>}
+      {points && <p>{data.final ? "Finish bonuses included" : "Round points only · finish bonuses pending"}. Captain multiplier included.</p>}
       {/* Table */}
       <div className="results" tabIndex={0} style={styles.card}>
         <div style={styles.table.header}>
           <div style={{ textAlign: "right" }}>Rank</div>
           <div>User</div>
           <div style={{ textAlign: "right" }}>Total</div>
-          <div>Tiebreaker</div>
+          <div>{points ? "Bonus" : "Tiebreaker"}</div>
           <div>Entry</div>
-          <div>Picks</div>
+          <div>{points ? "Round points" : "Picks"}</div>
         </div>
 
         {(rows || []).map((r) => (
@@ -123,10 +125,10 @@ export default function Leaderboard() {
             <div>
               <div style={{ fontWeight: 600 }}>{typeof r.user?.name === "string" && !r.user.name.includes("@") ? r.user.name : "Anonymous"}</div>
             </div>
-            <div style={{ textAlign: "right" }}>{fmtScore(r.total)}</div>
-            <div>{r.tiebreaker ?? "—"}</div>
+            <div style={{ textAlign: "right" }}>{points ? r.total : fmtScore(r.total)}</div>
+            <div>{points ? r.bonus : r.tiebreaker ?? "—"}</div>
             <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" }}>{r.entry_id}</div>
-            <div style={{ color: "#333" }}>{fmtPicks(r.picks)}</div>
+            <div style={{ color: "#333" }}>{points ? r.daily.map((v,i) => "R" + (i+1) + " · " + v).join(" / ") : fmtPicks(r.picks)}</div>
           </div>
         ))}
 

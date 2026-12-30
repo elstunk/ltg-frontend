@@ -47,3 +47,4 @@ For each task, provide changed files, commit/PR links, tests actually run, remai
 Read RECOVERY.md and backend PR 2 RULES.md. The baseline above is historical. Keep submission disabled until the owner confirms contest rules and fixture results.
 
 Use backend RULES.md owner-confirmed roster section. Tiers are locked once released. One pick per tier is obsolete. Only provisioned teams may save.
+Use the owner-confirmed scoring section in backend RULES.md. Do not infer fantasy tiebreaks.

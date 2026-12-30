@@ -66,6 +66,8 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Start " + name, exact=True).click()
     expect(page.get_by_role("button", name="Start Pick 3")).to_be_disabled()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    expect(submit).to_be_disabled()
+    page.get_by_role("radio", name="Captain First").check()
     submit.click()
     expect(page.get_by_role("alert")).to_contain_text("Draft retained")
     key += "_9"
@@ -84,6 +86,12 @@ with sync_playwright() as pw:
     page.goto(base + "/leaderboard/7")
     expect(page.get_by_text("Anonymous")).to_be_visible()
     expect(page.locator("body")).not_to_contain_text("@")
+    page.route("**/api/leaderboard/7", lambda route: route.fulfill(json={
+        "scoring": "ltg", "final": True, "leaderboard": [
+            {"entry_id": 7, "rank": 1, "total": 23.75, "bonus": 6.25, "daily": [17.5, 0]}]}))
+    page.reload()
+    expect(page.get_by_text("23.75", exact=True)).to_be_visible()
+    expect(page.get_by_text("R1 · 17.5 / R2 · 0")).to_be_visible()
     assert not errors, errors
     print("Account, draft and leaderboard checks passed")
     browser.close()
