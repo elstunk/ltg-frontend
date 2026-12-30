@@ -42,3 +42,6 @@ Existing UI uses system-ui, rounded cards, white/near-white surfaces, #111 dark 
 
 ## Handoff
 For each task, provide changed files, commit/PR links, tests actually run, remaining risks and owner decisions needed. This document is a recovered baseline; extend it with evidence and approved decisions, never silently promote assumptions to official rules.
+
+## Integration update
+Read RECOVERY.md and backend PR 2 RULES.md. The baseline above is historical. Keep submission disabled until the owner confirms contest rules and fixture results.

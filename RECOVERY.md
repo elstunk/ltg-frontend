@@ -55,3 +55,29 @@ but data/mock.js assigns a placeholder total. Neither establishes the approved
 tier count, tier assignment, scoring, tie resolution, lock times, treatment
 of cuts or withdrawals, or league defaults. Keep field-only events read-only
 until the original rule decisions are available.
+
+## Handoff update · 2026-12-30
+
+Use backend PR 2 on caddy/agent-handoff, which incorporates backend PR 1.
+See backend RULES.md for the evidence ledger and unresolved product decisions.
+The historical release blockers above describe earlier revisions.
+
+The active router now exposes /auth/login and /auth/verify. Verification sends
+a token once by POST, clears it from the URL and checks /api/me on home.
+Logout calls the revocation endpoint. Legacy dormant auth pages are not routes.
+Never display a participant email on a public board, even with an older API.
+
+Fully tiered responses support draft selection, stale pick removal and clearing.
+The server must explicitly enable submission. No current contest does so.
+The browser requires an affirmative response and entry ID before removing a
+submitted draft. Earlier A–D examples and U fallback do not define game rules.
+
+Run npm ci --ignore-scripts --no-audit --no-fund and npm run build. Serve dist
+with npm run preview. Set PREVIEW_URL for a non-default port. Run
+python tests/account_drafts.py and python tests/selection.py against that
+preview. Both intercept API requests. For tests/major_fields.py rebuild with
+VITE_API_URL pointing at a development backend with the imported fields.
+This passed against Fastify with Neon HTTP on mobile and desktop. Real email,
+production connections, live contest submission and score computation remain
+untested. Restore the prior frontend and backend revisions together to roll back.
+Preserve local drafts and database rows.
