@@ -34,9 +34,9 @@ body { overflow-wrap: anywhere; }
 .tourney-card a::after { content: ""; position: absolute; inset: 0; }
 .tourney-card button { position: relative; }
 button { min-height: 44px; }
-input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .results { overflow-x: auto; }
 .results > div { min-width: 850px; }
+input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 @media (max-width: 600px) {
   .tourney-card.featured { grid-template-columns: 1fr !important; gap: 16px; }
@@ -55,3 +55,100 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .season button[aria-pressed=true] { background: #2a5cff; color: white; }
 .season table { border-collapse: collapse; width: 100%; font-size: clamp(13px, 3vw, 16px); }
 .season td, .season th { padding: 10px 2px; text-align: center; border-bottom: 1px solid #eee; }
+
+.ltg-page {
+  --ink: #112b23;
+  --pine: #173e32;
+  --line: #d4ded6;
+  --soft: #eef4ee;
+  max-width: 1060px;
+  padding: clamp(12px, 3vw, 28px);
+  margin: auto;
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}
+.ltg-banner {
+  color: #fff;
+  background: linear-gradient(125deg, #102a22, #245644);
+  border-radius: 18px;
+  padding: clamp(20px, 5vw, 48px);
+  margin-bottom: 20px;
+}
+.ltg-banner a { color: #f2ecd7; text-underline-offset: 4px; }
+.ltg-banner > a { font-weight: 700; }
+.ltg-banner h1 { font: 700 clamp(2rem, 6vw, 3.8rem)/1.05 Georgia, serif; margin: 12px 0; }
+.ltg-banner p { margin: 8px 0; color: #e0ece3; }
+.ltg-banner nav, .ltg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ltg-banner nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.ltg-muted { color: #4b6257; font-size: .875rem; }
+.ltg-page :focus-visible { outline: 3px solid #896418; outline-offset: 3px; }
+.ltg-page button, .ltg-page select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  padding: 8px 12px;
+  min-height: 44px;
+}
+.ltg-page button:not(:disabled) { cursor: pointer; }
+.ltg-page button:disabled { opacity: .58; }
+.ltg-page button[aria-pressed=true] { background: var(--pine); color: white; }
+.board-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.board-controls label { display: grid; gap: 5px; font-size: .875rem; }
+.board-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
+.board-entry { border: 1px solid var(--line); border-radius: 14px; background: white; overflow: hidden; }
+.board-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+}
+.board-summary h2 { font-size: clamp(1rem, 3vw, 1.25rem); margin: 0; }
+.board-rank { min-width: 2ch; text-align: center; font-weight: 800; background: var(--soft); border-radius: 8px; padding: 8px; }
+.board-total { text-align: right; font-variant-numeric: tabular-nums; }
+.board-total strong { display: block; font-size: 1.35rem; line-height: 1.1; }
+.board-total small { color: #4b6257; }
+.board-details { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 0 14px 12px; }
+.board-details:empty { display: none; }
+.board-details span { padding: 4px 8px; border-radius: 6px; background: var(--soft); font-size: .875rem; }
+.lineup-progress {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px;
+  background: var(--pine);
+  color: white;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.lineup-tier { padding: 12px; margin: 16px 0; background: var(--soft); border-radius: 14px; }
+.lineup-tier h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+.lineup-tier h2 small { color: #4b6257; font-size: .875rem; }
+.lineup-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)); }
+.lineup-player { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.lineup-player[data-selected=true] { border-color: #398257; box-shadow: inset 0 0 0 1px #398257; }
+.lineup-player .lineup-pick { width: 100%; display: flex; gap: 8px; justify-content: space-between; text-align: left; font-weight: 700; }
+.lineup-roles { margin: 6px 0; gap: 8px; }
+.lineup-captain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: .875rem;
+}
+.lineup-captain:has(:checked) { background: #f4e4ba; color: #503811; font-weight: 700; }
+.lineup-footer button { margin: 4px 8px 4px 0; }
+.season > nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); }
+.season th { background: var(--soft); }
+.season td:last-child { color: var(--pine); }

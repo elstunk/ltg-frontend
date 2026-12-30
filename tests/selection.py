@@ -80,7 +80,7 @@ with sync_playwright() as pw:
         for body in ({"leaderboard": [entry]}, [{"data": [entry]}], [{"id": 1}]):
             replies["/api/leaderboard/a%20%26%20b"] = (200, body)
             page.reload()
-            expected = "entries unavailable" if body == [{"id": 1}] else "Test entry"
+            expected = "Leaderboard unavailable" if body == [{"id": 1}] else "Test entry"
             expect(page.get_by_text(expected)).to_be_visible()
         page.goto(BASE)
         page.get_by_label("Tournament ID").fill("  a & b  ")

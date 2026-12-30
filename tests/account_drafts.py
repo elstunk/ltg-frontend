@@ -99,7 +99,12 @@ with sync_playwright() as pw:
             {"entry_id": 7, "rank": 1, "total": 23.75, "captain_points": 23.75, "bonus": 6.25, "daily": [17.5, 0]}]}))
     page.reload()
     expect(page.get_by_text("Captain: 23.75", exact=True)).to_be_visible()
-    expect(page.get_by_text("R1 · 17.5 / R2 · 0")).to_be_visible()
+    expect(page.get_by_text("R1 17.5", exact=True)).to_be_visible()
+    expect(page.get_by_text("R2 0", exact=True)).to_be_visible()
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.locator(".board-entry").evaluate("entry => entry.scrollWidth <= entry.clientWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.goto(base + "/season")
     expect(page.get_by_text("67.5")).to_be_visible()
     page.get_by_role("button", name="Segment 1").click()

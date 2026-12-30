@@ -136,3 +136,16 @@ one published result. It checks picks through join and refresh, captain and line
 saves, withdrawal replacement, staggered locks, carryover, the fourth-event start
 restriction and the difference between segment and overall totals. The backend
 suite separately covers standings across multiple events. No live mail or feed is needed.
+
+### Mobile lineup and standings
+
+The tournament leaderboard uses rows that wrap round scores and bonus details under
+the team total. The lineup builder keeps the roster and starter counts visible when
+scrolling. The lineup, tournament standings and season standings share a forest-green
+header inspired by The Lumber Yard. This is a design direction for owner review.
+The roster, scoring and season rules still come from backend RULES.md.
+
+The browser checks in tests/account_drafts.py verify the leaderboard fits at 320,
+390 and 1280 pixels, including per-round and captain totals. tests/mobile_tournament.py
+covers the full lineup and scoring flow with disposable fixtures. Revert the
+frontend design commit to roll back this presentation without a database change.

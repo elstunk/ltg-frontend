@@ -37,13 +37,13 @@ export default function LineupBuilder() {
   const ready = data && !data.field_only && data.player_form.length > 0 &&
     data.player_form.every(p => Object.hasOwn(limits, p.tier?.trim().toUpperCase()));
   return (
-    <div style={styles.wrap}>
+    <main className="ltg-page lineup">
       <Header id={id} meta={data?.meta} />
       {error ? <p role="alert">{error}</p> : !data ? <p>Loading players…</p> :
         ready ? <Roster id={id} data={data} /> : <p role="status">
           {data.player_form.length ? "This field is read-only. Lineup tiers are unavailable." : "Player data is unavailable for this tournament."}
         </p>}
-    </div>
+    </main>
   );
 }
 
@@ -146,7 +146,7 @@ function Roster({ id, data }) {
     <p><strong>Tiers are locked once released.</strong> Your roster locks when the tournament starts.
       Starters carry over each round. Each golfer locks at their own tee time.</p>
     <p>Choose one captain before the tournament starts. Your captain earns 1.25× points, including finish bonuses.</p>
-    <p role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
+    <p className="lineup-progress" role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
     {team?.season && <p><Link to="/season">{team.season} · Segment {team.segment}</Link> · Three starts per golfer.
       Saved starts reserve a use. Benching all rounds costs no use.</p>}
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
@@ -156,41 +156,42 @@ function Roster({ id, data }) {
       const max = limits[tier];
       const picked = count(players, roster);
       const starting = count(players, starters);
-      return <section key={tier} style={styles.card}>
-        <h3>Tier {tier} · {picked}/{max} roster · {starting}/{max / 2} starting</h3>
-        <div style={styles.list}>
+      return <section key={tier} className="lineup-tier">
+        <h2><span>Tier {tier}</span><small>{picked}/{max} roster · {starting}/{max / 2} starting</small></h2>
+        <div className="lineup-grid">
           {players.filter(p => !frozen || roster.includes(p.player_id)).map(p => {
             const pid = p.player_id;
             const on = roster.includes(pid);
             const start = starters.includes(pid);
             const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
-            return <div key={pid} style={{ ...styles.row, ...(on ? styles.rowChosen : {}) }}>
-              <button style={styles.secondaryBtn} aria-pressed={on} disabled={busy || frozen || locked(p) ||
+            return <div key={pid} className="lineup-player" data-selected={on}>
+              <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || locked(p) ||
                 (!on && (picked >= max || p.withdrawn))} onClick={() => toggle(pid, false)}>
-                {p.name}{p.withdrawn ? " · Withdrawn" : ""}
+                {p.name}{p.withdrawn ? " · Withdrawn" : ""}<span aria-hidden="true">{on ? "✓" : "+"}</span>
               </button>
               {team?.season && <div style={{margin:"6px 0",fontSize:14}}>
                 {used}/3 used or reserved · {Math.max(0,3-used)} left
                 {exhausted(pid) ? " · Bench only" : team.thisEvent?.includes(pid) ? " · This event included" : ""}
               </div>}
-              {on && <button style={{...styles.primaryBtn, minHeight:44, background:start ? "#111" : "#fff", color:start ? "#fff" : "#111"}} aria-pressed={start}
+              {on && <div className="ltg-actions lineup-roles"><button className="lineup-start" aria-pressed={start}
                 aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
                 disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || p.withdrawn))}>
                 {start ? "Starting" : "Bench"}
-              </button>}
-              {on && <label style={{display:"flex", alignItems:"center", gap:6, minHeight:44}}>
+              </button>
+              <label className="lineup-captain">
                 <input type="radio" name="captain" aria-label={"Captain " + p.name}
                   disabled={busy || frozen || p.withdrawn} checked={captain === pid}
                   onChange={() => { setDraft({...draft, captain: pid}); setMessage(""); }} />
                 Captain · 1.25×
-              </label>}
-              {p.tee_time && <div>{locked(p) ? "Locked" : new Date(p.tee_time).toLocaleString()}</div>}
+              </label></div>}
+              {p.tee_time && <div className="ltg-muted">{locked(p) ? "Locked · " : "Tee time · "}{new Date(p.tee_time).toLocaleString()}</div>}
               {p.last8_avg != null && <div>L8 {fmt(p.last8_avg)} · Trend {fmt(p.last4_trend)} · Cuts {p.cuts_made ?? "–"}</div>}
             </div>;
           })}
         </div>
       </section>;
     })}
+    <div className="lineup-footer">
     {message && <p role="alert">{message}</p>}
     <button disabled={!team || busy || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => p.withdrawn && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
@@ -198,20 +199,21 @@ function Roster({ id, data }) {
       setDraft({ roster: team?.roster || [], starters: team?.starters || [], captain: team?.captain ?? null });
       setMessage("");
     }}>Clear Draft</button>
+    </div>
   </>;
 }
 
 function Header({ id, meta }) {
   return (
-    <div style={styles.header}>
-      <div>
-        <h1 style={{ margin: 0 }}>Lineup Builder</h1>
-        <div style={{ color: "#555" }}>Tournament: {meta?.name ?? id}</div>
-      </div>
-      <div style={{ textAlign: "right" }}>
+    <header className="ltg-banner">
+      <Link to="/">The Lumber Yard</Link>
+      <h1>Lineup Builder</h1>
+      {meta?.name && <p>{meta.name}</p>}
+      <nav aria-label="Tournament">
         <Link to={`/research/${encodeURIComponent(id)}`}>Research</Link>
-      </div>
-    </div>
+        <Link to={`/leaderboard/${encodeURIComponent(id)}`}>Leaderboard</Link>
+      </nav>
+    </header>
   );
 }
 
@@ -221,15 +223,6 @@ function fmt(n) {
 }
 
 const styles = {
-  wrap: { fontFamily: "system-ui, sans-serif", maxWidth: 980, margin: "0 auto", padding: 16 },
-  header: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
-  card: { background: "#fff", border: "1px solid #eee", borderRadius: 12, padding: 12, boxShadow: "0 1px 2px rgba(0,0,0,0.03)" },
-  tierHeader: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  badge: { fontSize: 12, padding: "2px 8px", borderRadius: 999, border: "1px solid #ddd", background: "#fafafa" },
-  list: { display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))" },
-  row: { textAlign: "left", padding: 12, border: "1px solid #eee", borderRadius: 10, background: "#fff" },
-  rowChosen: { outline: "2px solid #2a5cff", borderColor: "#cfe0ff", background: "#f6f9ff" },
-  rowStats: { color: "#555", display: "flex", gap: 12, fontSize: 12 },
   primaryBtn: { padding: "12px 16px", borderRadius: 10, border: "1px solid #ddd", background: "#111", color: "#fff", fontWeight: 700 },
   secondaryBtn: { padding: "10px 14px", borderRadius: 10, border: "1px solid #ddd", background: "#fff", fontWeight: 600 },
 };

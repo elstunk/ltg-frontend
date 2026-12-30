@@ -33,9 +33,11 @@ export default function Season() {
     return () => controller.abort();
   }, [year]);
 
-  return <main className="season">
-    <Link to="/">← The Lumber Yard</Link>
-    <h1>Season standings</h1>
+  return <main className="ltg-page season">
+    <header className="ltg-banner">
+      <Link to="/">The Lumber Yard</Link>
+      <h1>Season standings</h1>
+    </header>
     {years?.length > 0 && <select aria-label="Season" value={year} onChange={e => setYear(e.target.value)}>
       {years.map(y => <option key={y}>{y}</option>)}
     </select>}
