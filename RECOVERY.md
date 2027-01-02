@@ -328,8 +328,12 @@ points, finish bonus and total. In Compare rosters, hover or tap a golfer’s
 points to see strokes, fantasy points and the golfer’s starter or bench
 assignment for each posted round. A bench round can show strokes with zero
 points. Missing strokes and rounds that are still pending show a dash.
-The starter editor and final lineup also show these six values for each
-golfer. Round cells reflect the golfer's saved starter role for that round.
+After round one, the roster scorecard doubles as the next-round starter editor.
+Starting an eligible bench golfer swaps them into the same tier, and Tier B
+lets the manager choose which starter to replace. Play round saves the lineup.
+After the last round, the same scorecard shows the final assignment without
+edit controls. Its total opens the golfer's round detail, including prior
+lineup roles.
 
 The slot picker uses a row layout with A, B and C tabs. It shows starts used
 or reserved and ten stat columns, with a dedicated Select action. On

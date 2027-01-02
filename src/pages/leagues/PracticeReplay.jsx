@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TeamScorecard from "../lineup/TeamScorecard.jsx";
-import RosterComparison from "./RosterComparison.jsx";
+import RosterComparison, { GolferPoints } from "./RosterComparison.jsx";
 
 const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
@@ -19,15 +19,18 @@ function ScoreBreakdown({ scores, captainPoints }) {
   </span>;
 }
 
-function ScoreValues({ scores, captainPoints }) {
-  return scoreLabels.map((label,index) =>
-    <span key={label} className="practice-score-value" data-total={label === "Total"}>
+function ScoreValues({ scores, captainPoints, golfer }) {
+  return scoreLabels.map((label,index) => {
+    if (label === "Total" && golfer) return <div key={label} className="practice-score-value" data-total="true">
+      <span className="practice-score-label">{label}</span><GolferPoints golfer={golfer} showUnit={false} />
+    </div>;
+    return <span key={label} className="practice-score-value" data-total={label === "Total"}>
       <span className="practice-score-label">{label}</span>
       <span>{scoreValue(scores[index])}</span>
       {label === "Total" && captainPoints != null &&
         <ScoreBreakdown scores={scores} captainPoints={captainPoints} />}
-    </span>
-  );
+    </span>;
+  });
 }
 
 function replayCards(game, golfers, roster, starters, captain) {
@@ -102,7 +105,8 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
           const starting = starters.includes(id);
           return <li key={id} className="practice-roster-score-grid" data-role={starting ? "Starter" : "Bench"}>
             <strong className="practice-roster-golfer">{golfer.name}{golfer.unavailable && <small>Unavailable for weekend</small>}</strong>
-            <ScoreValues scores={scoreColumns(result?.daily,result?.bonus,result?.points)} />
+            <ScoreValues scores={scoreColumns(result?.daily,result?.bonus,result?.points)}
+              golfer={result && {...result,name:golfer.name}} />
             <div className="ltg-actions practice-roster-controls">
               {renderControls ? renderControls(golfer,starting,starterCount) :
                 <small>{starting ? "Started Round 4" : "Bench"}{result?.captain && " · Captain"}</small>}
@@ -112,6 +116,47 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
       </div>;
     })}
   </>;
+}
+
+function RoundLineup({ game, golfers, play, busy, error }) {
+  const [starters,setStarters] = useState(game.starters);
+  const [swapMessage,setSwapMessage] = useState("");
+  const round = game.played+1;
+  function swap(incoming, outgoing) {
+    setStarters(starters.map(id => id === outgoing ? incoming : id));
+    setSwapMessage(`${golfers[incoming].name} starts. ${golfers[outgoing].name} moves to the bench.`);
+  }
+  return <form onSubmit={event => {
+    event.preventDefault();
+    play({roster:game.roster,starters,captain:game.captain,round,version:game.version});
+  }}>
+    <section className="league-panel practice-roster-panel">
+      <h2>Your golfer scores</h2>
+      <div className="league-panel-body">
+        <p>Round {round} lineup. Start a bench golfer to swap them with a starter in the same tier.</p>
+        <RosterScoring game={game} roster={game.roster} golfers={golfers} starters={starters}
+          renderControls={(golfer,starting) => {
+            const options = starters.filter(id => golfers[id].tier === golfer.tier);
+            return <>
+              <small>{starting ? "Starter" : "Bench"}{game.captain === golfer.id && " · Captain"}</small>
+              {!starting && !golfer.unavailable && (options.length === 1 ?
+                <button type="button" disabled={busy} aria-label={"Start " + golfer.name}
+                  onClick={() => swap(golfer.id,options[0])}>Start</button> :
+                <select aria-label={"Start " + golfer.name + " in place of"} value="" disabled={busy}
+                  onChange={event => swap(golfer.id,event.target.value)}>
+                  <option value="" disabled>Start instead of…</option>
+                  {options.map(id => <option key={id} value={id}>{golfers[id].name}</option>)}
+                </select>)}
+            </>;
+          }} />
+        {swapMessage && <p role="status">{swapMessage}</p>}
+      </div>
+    </section>
+    <div className="draft-action-bar">
+      {error && <p role="alert">{error}</p>}
+      <button className="league-primary" disabled={busy}>Play round {round}</button>
+    </div>
+  </form>;
 }
 
 function PracticeLineup({ game, golfers, play, busy, error }) {
@@ -137,7 +182,7 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
   }
   function slotChoices({ tier, starting }) {
     if (busy || (starting && count(starters,tier) >= quota[tier] / 2)) return [];
-    const room = !game.played && count(roster,tier) < quota[tier];
+    const room = count(roster,tier) < quota[tier];
     return game.golfers.filter(golfer => {
       if (golfer.tier !== tier || golfer.unavailable) return false;
       if (roster.includes(golfer.id)) return starting && !starters.includes(golfer.id);
@@ -169,11 +214,10 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
     play({ roster, starters, captain, round:game.played+1, version:game.version });
   }}>
     <TeamScorecard roster={replayCards(game,golfers,roster,starters,captain)}
-      heading={`Round ${game.played+1} · ${roster.length}/8 roster · ${starters.length}/4 starting`}
-    note={game.played ? "Roster and captain locked. Set your starters before revealing the round." :
-      "Pick eight golfers, four starters and one captain to begin."}
-    choices={slotChoices} pick={pickSlot} setCaptain={!game.played && !busy ? setCaptain : undefined} />
-    {!game.played && <section className="league-panel">
+      heading={`Round 1 · ${roster.length}/8 roster · ${starters.length}/4 starting`}
+      note="Pick eight golfers, four starters and one captain to begin."
+      choices={slotChoices} pick={pickSlot} setCaptain={!busy ? setCaptain : undefined} />
+    <section className="league-panel">
       <h2>Pick eight golfers</h2>
       <div className="league-panel-body">
         <div className="ltg-actions practice-tiers" aria-label="Practice tiers">
@@ -192,13 +236,11 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
         </ul>
         {!list.length && <p>No matches in this tier.</p>}
       </div>
-    </section>}
+    </section>
     <section className="league-panel">
-      <h2>{game.played ? "Set starters for round " + (game.played+1) : "Your starting lineup"}</h2>
+      <h2>Your starting lineup</h2>
       <div className="league-panel-body">
-        <p className="ltg-muted">{game.played ? "Your roster and captain are locked. Change your starters before revealing the round." :
-          "Start one A, two B and one C. Choose one captain from your roster."}</p>
-        {game.played >= 2 && <p className="ltg-muted">Golfers without a weekend score are marked unavailable. Swap in an eligible bench golfer when you can.</p>}
+        <p className="ltg-muted">Start one A, two B and one C. Choose one captain from your roster.</p>
         <RosterScoring game={game} roster={roster} golfers={golfers} starters={starters}
           renderControls={(golfer,starting,starterCount) => <>
             <button type="button" aria-label={"Start " + golfer.name} aria-pressed={starting}
@@ -206,9 +248,9 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
               onClick={() => setStarters(starting ? starters.filter(p => p !== golfer.id) : [...starters,golfer.id])}>
               {starting ? "Starting" : "Bench"}
             </button>
-            {!game.played ? <label className="practice-captain"><input type="radio" name="practice-captain"
+            <label className="practice-captain"><input type="radio" name="practice-captain"
               aria-label={"Captain " + golfer.name} checked={captain === golfer.id} disabled={busy}
-              onChange={() => setCaptain(golfer.id)} /> Captain</label> : captain === golfer.id && <small>Captain</small>}
+              onChange={() => setCaptain(golfer.id)} /> Captain</label>
           </>} />
       </div>
     </section>
@@ -225,7 +267,6 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
   const [game,setGame] = useState(initial);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
-  const [showLineup,setShowLineup] = useState(!initial.played);
   const [opponentId,setOpponentId] = useState("");
   const [compareKey,setCompareKey] = useState(0);
   const comparisonHeading = useRef(null);
@@ -236,7 +277,6 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
     try {
       const next = await action();
       setGame(next);
-      setShowLineup(!next.played);
       if (!next.played) setOpponentId("");
     } catch (e) {
       setError(e.message);
@@ -257,21 +297,19 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
       <div className="league-panel-body">
         <p>Play four rounds against {game.teams.length-1} sample lineups. Scores come from the 2026 event. Tiers and opposing picks are made for practice.</p>
         <p className="ltg-muted">You control when each round starts. Replay points stay here.</p>
-        {game.played > 0 && !game.finished && !showLineup &&
-          <button className="league-primary" onClick={() => setShowLineup(true)}>Set round {game.played+1} lineup</button>}
         {game.played > 0 && <p><a href="#practice-compare">Compare rosters</a></p>}
         {game.finished && <>
           <p><a href={game.source}>View the historical tournament result</a></p>
           <button disabled={busy} onClick={() => update(() => reset({version:game.version}))}>Replay from round 1</button>
         </>}
-        {error && !showLineup && <p role="alert">{error}</p>}
+        {error && game.finished && <p role="alert">{error}</p>}
       </div>
     </section>
-    {showLineup && !game.finished && <PracticeLineup key={game.version} game={game} golfers={golfers}
+    {!game.played && <PracticeLineup key={game.version} game={game} golfers={golfers}
       play={body => update(() => advance(body))} busy={busy} error={error} />}
-    {game.finished && <TeamScorecard roster={replayCards(game,golfers,game.roster,game.starters,game.captain)}
-      heading="Final lineup" note="Hover or tap Stats for each golfer’s practice points." />}
-    {game.finished && <section className="league-panel">
+    {game.played > 0 && !game.finished && <RoundLineup key={game.version} game={game} golfers={golfers}
+      play={body => update(() => advance(body))} busy={busy} error={error} />}
+    {game.finished && <section className="league-panel practice-roster-panel">
       <h2>Your golfer scores</h2>
       <div className="league-panel-body"><RosterScoring game={game} roster={game.roster} golfers={golfers} starters={game.starters} /></div>
     </section>}

@@ -25,10 +25,10 @@ function RoundBreakdown({ golfer }) {
   </>;
 }
 
-function GolferPoints({ golfer }) {
+export function GolferPoints({ golfer, showUnit = true }) {
   return <details className="compare-points">
     <summary aria-label={`${points(golfer.points)} points for ${golfer.name}. Show score breakdown`}>
-      {points(golfer.points)} pts
+      {points(golfer.points)}{showUnit && " pts"}
       <span className="compare-points-hover" aria-hidden="true">
         <RoundBreakdown golfer={golfer} />
       </span>

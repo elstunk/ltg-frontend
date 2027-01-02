@@ -358,9 +358,13 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .practice-search input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
 .practice-tier-roster .league-list > li { flex-wrap: wrap; }
 .practice-roster-score-grid { display: grid; grid-template-columns: minmax(0,2.3fr) repeat(6,minmax(0,1fr)) minmax(105px,1.8fr); gap: 6px; }
-.practice-tier-roster .league-list > .practice-roster-score-grid { display: grid; gap: 6px; }
+.practice-tier-roster .league-list > .practice-roster-score-grid { position: relative; display: grid; gap: 6px; }
 .practice-roster-score-grid.practice-score-header { padding-inline: 0; }
 .practice-roster-controls { justify-content: end; gap: 4px 8px; }
+.practice-roster-controls select { max-width: 100%; min-height: 44px; padding: 4px; }
+.practice-roster-panel .practice-score-value[data-total="true"] { position: static; }
+.practice-roster-panel :is(.compare-points-hover,.compare-points-details) { text-align: left; }
+.practice-roster-panel .practice-tier-roster:last-child :is(.compare-points-hover,.compare-points-details) { top: auto; bottom: 100%; }
 @media (max-width: 700px) {
   .practice-roster-score-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .practice-roster-score-grid.practice-score-header { display: none; }
