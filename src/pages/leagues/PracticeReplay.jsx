@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TeamScorecard, { SlotPicker } from "../lineup/TeamScorecard.jsx";
 import RosterComparison, { GolferPoints } from "./RosterComparison.jsx";
+import { TeamBadge } from "./LeagueCommunity.jsx";
 
 const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
@@ -58,7 +59,7 @@ function StandingsRoster({ team, golfers }) {
   </table>;
 }
 
-function PracticeStandings({ game, golfers, compare }) {
+function PracticeStandings({ game, golfers, compare, ownLogo }) {
   const own = game.leaderboard.find(team => team.id === 0);
   return <section className="league-panel practice-standings">
     <h2>{game.finished ? "Final standings" : "Standings after round " + game.played}</h2>
@@ -73,7 +74,9 @@ function PracticeStandings({ game, golfers, compare }) {
           const scores = scoreColumns(team.daily,game.finished ? team.bonus : null,team.total);
           return <li key={team.id} data-own={team.id === 0}>
           <details>
-            <summary className="practice-score-grid"><span className="practice-team-name">{team.rank}. <strong>{team.name}</strong>
+            <summary className="practice-score-grid"><span className="practice-team-name">
+              <span className="team-badge-name"><TeamBadge name={team.name} logo={team.id === 0 ? ownLogo : null} />
+                <strong>{team.rank}. {team.name}</strong></span>
               <small>{team.id === 0 ? "Your team" : "Sample lineup"}</small></span>
               <ScoreValues scores={scores} captainPoints={team.captainPoints} />
             </summary>
@@ -281,7 +284,7 @@ function PracticeLineup({ game, golfers, save, play, busy, error }) {
   </>;
 }
 
-export default function PracticeReplay({ initial, save, advance, reset, leaguePath }) {
+export default function PracticeReplay({ initial, save, advance, reset, leaguePath, ownLogo }) {
   const [game,setGame] = useState(initial);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -332,8 +335,9 @@ export default function PracticeReplay({ initial, save, advance, reset, leaguePa
       <div className="league-panel-body"><RosterScoring game={game} roster={game.roster} golfers={golfers} starters={game.starters} /></div>
     </section>}
     {game.played > 0 && <>
-      <PracticeStandings game={game} golfers={golfers} compare={compareWith} />
+      <PracticeStandings game={game} golfers={golfers} compare={compareWith} ownLogo={ownLogo} />
       <RosterComparison key={compareKey} ownTeamId={0} panelId="practice-compare" headingRef={comparisonHeading}
+        logos={{0:ownLogo}}
         opponentId={opponentId} setOpponentId={setOpponentId} note={`Round ${game.played} lineup · Points through round ${game.played}`}
         teams={game.leaderboard.map(team => ({...team,roster:team.roster.map(pick => ({...golfers[pick.id],...pick}))}))} />
     </>}

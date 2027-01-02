@@ -86,7 +86,8 @@ def respond(route):
             "leagues": [summary], "invitations": []}, league_url: league,
             league_url + "/settings": settings, team_url: team, league_url + "/history": {"archive": archive},
             league_url + "/finance": finance, "/golf/news": news,
-            league_url + "/messages": {"posts": messages, "before": None}}
+            league_url + "/messages": {"posts": messages, "before": None},
+            league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
         if path not in replies:
             errors.append(path)
@@ -114,6 +115,7 @@ def respond(route):
     elif (method, path) == ("PUT", team_url + "/logo"):
         assert base64.b64decode(body["logo"]).startswith(b"\x89PNG\r\n\x1a\n")
         team["logo"] = body["logo"]
+        league["teams"][0]["has_logo"] = True
     else:
         errors.append((method, path))
         return route.abort()
@@ -148,6 +150,7 @@ with sync_playwright() as pw:
     expect(tournament_tab).to_have_attribute("aria-selected", "true")
     tournament_board = page.get_by_role("list", name="Tournament standings")
     expect(tournament_board.get_by_role("listitem").first).to_contain_text("The Rams")
+    expect(tournament_board.locator(".team-badge")).to_have_text(["TR","FC"])
     expect(tournament_board.get_by_role("listitem").first).to_contain_text("40 pts")
     expect(page.get_by_label("League tournament statistics")).to_contain_text("League average")
     expect(tournament_board.locator("li").first.locator("dd")).to_have_text(["10","20","5","5","0"])
@@ -251,6 +254,13 @@ with sync_playwright() as pw:
     fits(page)
     page.goto(base + league_url)
     expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_be_visible()
+    expect(tournament_board.locator(".team-badge img")).to_have_count(1)
+    expect(tournament_board.get_by_role("listitem").last.locator(".team-badge")).to_have_text("FC")
+    page.get_by_role("tab", name="Season", exact=True).click()
+    expect(page.get_by_role("table", name="Overall standings").locator(".team-badge img")).to_have_count(1)
+    page.get_by_role("tab", name="Segment", exact=True).click()
+    expect(page.get_by_role("table", name="Segment 1 standings").locator(".team-badge img")).to_have_count(1)
+    page.get_by_role("tab", name="Tournament", exact=True).click()
     page.get_by_role("combobox", name="Tournament").select_option("16")
     expect(page.get_by_text("Standings and roster comparisons open after first tee.")).to_be_visible()
     expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_have_count(0)
@@ -261,6 +271,8 @@ with sync_playwright() as pw:
     expect(page.get_by_role("combobox", name="Second team")).to_have_value("24")
     matchup = page.locator(".compare-table")
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_be_visible()
+    expect(matchup.get_by_role("columnheader", name="The Rams", exact=False).locator(".team-badge img")).to_have_count(1)
+    expect(matchup.get_by_role("columnheader", name="Fairway Crew", exact=False).locator(".team-badge")).to_have_text("FC")
     names = matchup.locator('.compare-golfer > div:first-child > strong')
     expect(names.filter(has_text="Shared Golfer")).to_have_count(2)
     expect(matchup.locator('tr[data-role="Starter"]').first).to_contain_text("Shared Golfer")

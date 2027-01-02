@@ -5,6 +5,17 @@ const date = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"sh
 const logoType = /^image\/(png|jpeg|webp)$/;
 export const logoSource = logo => "data:image/png;base64," + logo;
 
+export function TeamBadge({ name, logo }) {
+  const [failed,setFailed] = useState(null);
+  const words = name?.normalize().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const initials = words.length > 1 ? words.slice(0,2).map(word => Array.from(word)[0]).join("") :
+    Array.from(words[0] ?? "").slice(0,2).join("");
+  return <span className="team-badge" aria-hidden="true">
+    {logo && logo !== failed ? <img src={logoSource(logo)} alt="" onError={() => setFailed(logo)} /> :
+      Array.from(initials.toLocaleUpperCase()).slice(0,2).join("") || "—"}
+  </span>;
+}
+
 export function LeagueMessages({ result, loadOlder, publish, teamPath }) {
   const [body,setBody] = useState("");
   const [earlier,setEarlier] = useState(null);

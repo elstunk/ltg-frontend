@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from "react";
+import { TeamBadge } from "./LeagueCommunity.jsx";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:2 });
 const tiers = ["A","B","C"];
@@ -73,7 +74,7 @@ function GolferSlot({ golfer, role, shared }) {
   </div>;
 }
 
-export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId }) {
+export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos }) {
   const [leftId,setLeftId] = useState("");
   const [filter,setFilter] = useState("all");
   if (teams.length < 2) return <section className="league-panel">
@@ -107,7 +108,8 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
       </div>
       <table className="compare-table">
         <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
-          {team.name}{team.total != null && <small><strong>{points(team.total)}</strong> total pts</small>}
+          <span className="team-badge-name"><TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span></span>
+          {team.total != null && <small><strong>{points(team.total)}</strong> total pts</small>}
           {team.daily?.length > 0 && <span className="compare-team-rounds">
             {[0,1,2,3].map(index => <span key={index}>R{index+1}<b>{points(team.daily[index])}</b></span>)}
           </span>}

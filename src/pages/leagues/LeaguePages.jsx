@@ -8,7 +8,7 @@ import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
-import { LeagueMessages, logoSource, TeamLogoEditor } from "./LeagueCommunity.jsx";
+import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -159,7 +159,7 @@ export function LeagueCreator() {
   </Frame>;
 }
 
-function Standings({ league, board = 0, limit }) {
+function Standings({ league, board = 0, limit, logos }) {
   const names = new Map(league.teams.map(team => [team.id, team.team_name]));
   const rows = league.boards[board];
   if (!rows.length) return <p>No finalized scores yet.</p>;
@@ -168,7 +168,9 @@ function Standings({ league, board = 0, limit }) {
     <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Played</th>
       {board > 0 && <th scope="col">Dropped</th>}<th scope="col">Points</th></tr></thead>
     <tbody>{rows.slice(0, limit).map(row => <tr key={row.manager} data-own={row.manager === league.team_id}>
-      <td>{row.rank}</td><th scope="row"><Link to={teamPath(league.id, row.manager)}>{names.get(row.manager)}</Link></th>
+      <td>{row.rank}</td><th scope="row"><Link className="team-badge-name" to={teamPath(league.id, row.manager)}>
+        <TeamBadge name={names.get(row.manager)} logo={logos?.[row.manager]} /><span>{names.get(row.manager)}</span>
+      </Link></th>
       <td>{row.played}</td>{board > 0 && <td>{points(row.dropped)}</td>}<td>{points(row.total)}</td>
     </tr>)}</tbody>
   </table>;
@@ -184,7 +186,7 @@ function StandingFigures({ league, board = 0 }) {
   </dl>;
 }
 
-function TournamentStandings({ league, event, chooseEvent }) {
+function TournamentStandings({ league, event, chooseEvent, logos }) {
   const base = leaguePath(league.id);
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
   const data = result.data;
@@ -222,7 +224,9 @@ function TournamentStandings({ league, event, chooseEvent }) {
             return <li key={team.id} data-own={own}>
               <div className="league-tournament-team">
                 <span aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
-                <div><Link to={teamPath(league.id, team.id)}>{team.name}</Link>{own && <small>Your team</small>}</div>
+                <div><Link className="team-badge-name" to={teamPath(league.id, team.id)}>
+                  <TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span>
+                </Link>{own && <small>Your team</small>}</div>
                 <strong>{points(team.total)} <small>pts</small></strong>
               </div>
               <div className="league-tournament-line">
@@ -238,7 +242,7 @@ function TournamentStandings({ league, event, chooseEvent }) {
   </>;
 }
 
-function LeagueStandingTabs({ league, params, setParams }) {
+function LeagueStandingTabs({ league, logos, params, setParams }) {
   const tabId = useId();
   const active = standingsTabs.find(tab => tab.toLowerCase() === params.get("standings")) ?? standingsTabs[0];
   const event = standingsEvent(league.events,params.get("event"));
@@ -269,20 +273,21 @@ function LeagueStandingTabs({ league, params, setParams }) {
     </div>
     <div role="tabpanel" id={tabId+"panel"} aria-labelledby={tabId+active} tabIndex={0}>
       {active === "Tournament" ? <TournamentStandings league={league} event={event}
-        chooseEvent={value => change("event",value)} /> : <>
+        chooseEvent={value => change("event",value)} logos={logos} /> : <>
         {active === "Segment" && <div className="league-standing-options">
           <label>Segment<select value={segment} onChange={e => change("segment",e.target.value)}>
             {[1,2,3].map(n => <option key={n} value={n}>Segment {n}</option>)}
           </select></label>
         </div>}
         <StandingFigures league={league} board={board} />
-        <Standings league={league} board={board} />
+        <Standings league={league} board={board} logos={logos} />
       </>}
     </div>
   </>;
 }
 
 function LeagueOverview({ league, compact = false, params, setParams }) {
+  const {data:badges} = useLeagueData(league.teams.some(team => team.has_logo) ? leaguePath(league.id) + "/team-logos" : null);
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
   return <>
@@ -294,9 +299,9 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
     ]} />}
     <div className="league-overview">
       <Panel title="League standings">
-        {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} />
+        {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} logos={badges?.logos} />
           <p><Link to={leaguePath(league.id)}>Open league standings</Link></p></> :
-          <LeagueStandingTabs league={league} params={params} setParams={setParams} />}
+          <LeagueStandingTabs league={league} logos={badges?.logos} params={params} setParams={setParams} />}
       </Panel>
       <div className="league-side">
         <Panel title="Commissioner’s board"><p className="league-announcement">{league.announcement || "No announcement yet."}</p></Panel>
@@ -411,9 +416,10 @@ export function LeaguePractice() {
   const base = leaguePath(leagueId);
   const path = base + "/practice";
   const result = useLeagueData(path);
+  const {data:badges} = useLeagueData(result.data ? base + "/team-logos" : null);
   return <Frame title="Practice tournament" navigation={<><Link to={base}>League home</Link>
     <Link to={base + "/rules"}>Rules</Link></>}>
-    {result.data ? <PracticeReplay initial={result.data} leaguePath={base}
+    {result.data ? <PracticeReplay initial={result.data} leaguePath={base} ownLogo={badges?.logos?.[badges.ownTeamId]}
       save={body => leagueApi(path + "/lineup", {method:"PUT",body})}
       advance={body => leagueApi(path + "/round", {method:"POST",body})}
       reset={body => leagueApi(path + "/reset", {method:"POST",body})} /> : <Loading result={result} />}
@@ -427,6 +433,7 @@ export function LeagueCompare() {
   const season = params.get("season");
   const leagueResult = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = leagueResult.data;
+  const {data:badges} = useLeagueData(league?.teams.some(team => team.has_logo) ? base + "/team-logos" : null);
   const requested = params.get("event");
   const event = league && standingsEvent(league.events,requested);
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
@@ -450,6 +457,7 @@ export function LeagueCompare() {
         !data ? <Loading result={result} /> : !data.revealed ?
           <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
+            logos={badges?.logos}
             opponentId={params.get("opponent") ?? ""} setOpponentId={opponent =>
               setParams({event:event.id, ...(season ? {season} : {}), opponent}, {replace:true})}
             note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +

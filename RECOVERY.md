@@ -384,3 +384,6 @@ board shows team names and timestamps, accepts plain text, and loads older
 posts in pages. Managers can upload and preview a team logo, then save it
 from My Team. The app resizes photos to a 96-by-96 PNG and shows the saved
 logo in the team heading.
+Tournament, segment and season standings show team logos or initials. The
+roster comparison displays the same identity in each team header. Practice
+shows the manager’s uploaded logo and initials for sample opponents.
