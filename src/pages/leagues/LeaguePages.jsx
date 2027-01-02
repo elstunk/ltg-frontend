@@ -514,6 +514,7 @@ export function LeagueFinance() {
 
 function SettingsForm({ data, base, refresh }) {
   const action = useAction();
+  const [params] = useSearchParams();
   const finance = useLeagueData(data.teams ? base + "/finance" : null);
   function submit(e) {
     e.preventDefault();
@@ -533,6 +534,15 @@ function SettingsForm({ data, base, refresh }) {
   function update(path, options) {
     action.run(() => leagueApi(path, options)).then(result => { if (result) refresh(); });
   }
+  function connectOneDrive() {
+    action.run(async () => {
+      const {url} = await leagueApi(base + "/onedrive/connect", {method:"POST"});
+      const target = new URL(url);
+      if (target.origin !== "https://login.microsoftonline.com") throw new Error("Microsoft sign-in is unavailable.");
+      window.location.assign(target.href);
+    });
+  }
+  const drive = data.oneDrive;
   return <>
     {action.notice}
     <Panel title="League details">
@@ -554,6 +564,20 @@ function SettingsForm({ data, base, refresh }) {
         <button disabled={action.busy} onClick={() => update(base + "/invitations/" + invite.id, {method:"DELETE"})}>Revoke</button>
       </li>)}</ul>}
     </Panel>
+    {drive && <Panel title="OneDrive career sync">
+      {params.get("onedrive") === "failed" && <p role="alert">OneDrive could not connect. Select the account with Lumber Yard.xlsx and try again.</p>}
+      {drive.error && <p role="status">{drive.error}</p>}
+      {drive.syncedAt && <p>Last successful sync {new Date(drive.syncedAt).toLocaleString()}</p>}
+      {drive.status === "connected" || drive.status === "retry" ? <p>Connected to Lumber Yard.xlsx. Saved results refresh league history and team stats.</p> :
+        <p>Sign in with the personal Microsoft account that owns Lumber Yard.xlsx.</p>}
+      <div className="archive-controls">
+        <button type="button" disabled={action.busy} onClick={connectOneDrive}>
+          {drive.status === "disconnected" ? "Connect OneDrive" : "Reconnect OneDrive"}
+        </button>
+        {["connected","retry"].includes(drive.status) &&
+          <button type="button" disabled={action.busy} onClick={() => update(base + "/onedrive/refresh",{method:"POST"})}>Check for updates</button>}
+      </div>
+    </Panel>}
     {data.teams && <Panel title="Lumber History import">
       <ArchiveImport teams={data.teams} save={async body => {
         await leagueApi(base + "/history", {method:"PUT",body});

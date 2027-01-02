@@ -34,6 +34,7 @@ settings = {
     "invitations_open": True,
     "invitations": [],
     "teams": league["teams"],
+    "oneDrive": {"configured": True, "status": "connected", "syncedAt": None, "error": None},
     "events": [{"id": 15, "name": "Clubhouse Classic", "season": 2099, "segment": 2,
                 "editable": True, "selected": False}],
 }
@@ -114,6 +115,8 @@ def respond(route):
         league["announcement"] = body["announcement"]
     elif (method, path) == ("POST", league_url + "/invitations"):
         settings["invitations"].append({"id": 16, "email": body["email"]})
+    elif (method, path) == ("POST", league_url + "/onedrive/refresh"):
+        settings["oneDrive"]["syncedAt"] = "2026-12-30T12:30:00Z"
     elif (method, path) == ("PATCH", league_url + "/tournaments/15"):
         settings["events"][0]["selected"] = body["enabled"]
     elif (method, path) == ("PATCH", league_url + "/finance/draft/111"):
@@ -191,6 +194,10 @@ with sync_playwright() as pw:
         page.set_viewport_size({"width": 320, "height": 900})
 
     page.get_by_role("link", name="Commissioner settings").click()
+    drive = page.get_by_role("heading", name="OneDrive career sync").locator("..")
+    expect(drive.get_by_role("button", name="Reconnect OneDrive")).to_be_visible()
+    drive.get_by_role("button", name="Check for updates").click()
+    expect(drive.get_by_text("Last successful sync", exact=False)).to_be_visible()
     page.get_by_label("Announcement").fill("Welcome to the league.")
     page.get_by_role("button", name="Save settings").click()
     expect(page.get_by_role("status")).to_have_text("Settings saved.")
