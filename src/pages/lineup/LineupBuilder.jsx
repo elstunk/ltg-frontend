@@ -154,6 +154,13 @@ function Roster({ id, data }) {
         player.tee_time && "Tee time · " + new Date(player.tee_time).toLocaleString(),
       stats:statsFor(player),onRoster:roster.includes(player.player_id),
       hasTeamHistory:Boolean(localStorage.getItem("ltg_session")),
+      starts:team?.season ? used(player.player_id) : null,
+      rowStats:{
+        tee:player.tee_time ? new Date(player.tee_time).toLocaleString() : null,
+        average:player.last8_avg,trend:player.last4_trend,cuts:player.cuts_made,
+        ...Object.fromEntries((player.rounds ?? []).filter(round => round.strokes != null)
+          .map(round => ["r"+round.round,round.strokes+" strokes"]))
+      },
       teeTime:Date.parse(player.tee_time),recent:player.last8_avg == null ? null : Number(player.last8_avg),
       usesLeft:team?.season ? Math.max(0,3-used(player.player_id)) : null
     }));

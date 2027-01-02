@@ -2,11 +2,16 @@ import React, { useEffect, useRef, useState } from "react";
 import { MyGolferEvents } from "./GolferEvents.jsx";
 
 const slots = ["A","B","B","C"];
+const tiers = ["A","B","C"];
 const sortOptions = [
   ["teeTime","Earliest tee time",1],
   ["recent","Lowest last-8 average",1],
   ["usesLeft","Most uses left",-1],
   ["points","Most points earned",-1]
+];
+const pickerColumns = [
+  ["tee","Tee time"],["average","Last 8 avg"],["trend","Last 4 trend"],["cuts","Cuts made"],
+  ["r1","R1"],["r2","R2"],["r3","R3"],["r4","R4"],["bonus","Bonus pts"],["total","Total pts"]
 ];
 
 function CardSummary({ stats }) {
@@ -27,13 +32,16 @@ function CardStats({ stats }) {
   </div>;
 }
 
-function SlotPicker({ slot, golfers, close, pick }) {
+function SlotPicker({ initialSlot, roster, choices, close, pick }) {
   const dialog = useRef(null);
   const profileHeading = useRef(null);
+  const [tier,setTier] = useState(initialSlot.tier);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("all");
   const [sort,setSort] = useState("name");
   const [profileId,setProfileId] = useState(null);
+  const slot = { tier, starting:initialSlot.starting };
+  const golfers = choices(slot);
   const profile = golfers.find(golfer => golfer.id === profileId);
   const availableSorts = sortOptions.filter(([key]) => golfers.some(golfer => Number.isFinite(golfer[key])));
   const metric = availableSorts.find(([key]) => key === sort);
@@ -58,8 +66,17 @@ function SlotPicker({ slot, golfers, close, pick }) {
     pick(id,slot);
     dialog.current.close();
   }
+  function switchTier(event,index) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step && !["Home","End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tiers.length-1 :
+      (index + step + tiers.length) % tiers.length;
+    setTier(tiers[next]);
+    dialog.current.querySelector("#picker-tier-" + tiers[next])?.focus();
+  }
 
-  return <dialog ref={dialog} className="lineup-picker" aria-labelledby="lineup-picker-title" onClose={close}
+  return <dialog ref={dialog} className="lineup-picker" data-profile={Boolean(profile)} aria-labelledby="lineup-picker-title" onClose={close}
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); dialog.current.close(); } }}>
     <div className="lineup-picker-heading">
       <h3 id="lineup-picker-title">Tier {slot.tier} {slot.starting ? "starter" : "bench"}</h3>
@@ -88,6 +105,13 @@ function SlotPicker({ slot, golfers, close, pick }) {
         Choose {profile.name}
       </button></div>
     </div> : <>
+    <div className="lineup-tier-tabs" role="tablist" aria-label="Golfer tiers">
+      {tiers.map((value,index) => <button type="button" key={value} role="tab" id={"picker-tier-" + value}
+        aria-controls="picker-tier-results" aria-selected={tier === value} tabIndex={tier === value ? 0 : -1}
+        onKeyDown={event => switchTier(event,index)} onClick={() => setTier(value)}>Tier {value}</button>)}
+    </div>
+    <div className="lineup-picker-layout">
+    <div id="picker-tier-results" role="tabpanel" aria-labelledby={"picker-tier-" + tier}>
     <label>Search golfers<input type="search" value={query} onChange={event => setQuery(event.target.value)}
       onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
     <div className="lineup-picker-controls">
@@ -100,17 +124,46 @@ function SlotPicker({ slot, golfers, close, pick }) {
         {availableSorts.map(([key,name]) => <option key={key} value={key}>{name}</option>)}
       </select></label>
     </div>
-    {shown.length ? <ul className="lineup-picker-golfers">{shown.map(golfer =>
-      <li key={golfer.id}><button type="button" onClick={() => choose(golfer.id)}>
-        <strong>{golfer.name}</strong>
-        {golfer.detail && <small>{golfer.detail}</small>}
-        <CardSummary stats={golfer.stats} />
-      </button>
-        <button type="button" className="lineup-picker-details" aria-label={`Details for ${golfer.name}`}
-          onClick={() => setProfileId(golfer.id)}>Details</button>
-        <CardStats stats={golfer.stats} />
-      </li>
-    )}</ul> : <p>No eligible golfers match.</p>}
+    {shown.length ? <><p className="lineup-scroll-hint ltg-muted">Scroll sideways to see all stats.</p>
+    <div className="lineup-picker-scroll" role="region" aria-label="Golfer stats and selection" tabIndex={0}>
+      <table className="lineup-picker-table">
+        <thead><tr>
+          <th scope="col">Golfer</th><th scope="col" title="Segment starts used or reserved">Starts</th>
+          {pickerColumns.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
+          <th scope="col"><span className="practice-score-label">Action</span></th>
+        </tr></thead>
+        <tbody>{shown.map(golfer => <tr key={golfer.id} onClick={event => {
+          if (!event.target.closest("button")) setProfileId(golfer.id);
+        }}>
+          <th scope="row">
+            <button type="button" aria-label={`Details for ${golfer.name}`}
+              onClick={() => setProfileId(golfer.id)}>{golfer.name}</button>
+            {golfer.onRoster && <small>On your roster</small>}
+            <span className="lineup-row-preview" aria-hidden="true">
+              <strong>{golfer.name}</strong>
+              {golfer.detail && <small>{golfer.detail}</small>}
+              {golfer.stats?.map(([label,value]) => <small key={label}>{label} · {value}</small>)}
+              <small>Click for full details</small>
+            </span>
+          </th>
+          <td>{golfer.starts == null ? "—" : `${golfer.starts}/3`}</td>
+          {pickerColumns.map(([key]) => <td key={key}>{golfer.rowStats?.[key] ?? "—"}</td>)}
+          <td><button type="button" className="league-primary" aria-label={`Select ${golfer.name}`}
+            onClick={() => choose(golfer.id)}>Select</button></td>
+        </tr>)}</tbody>
+      </table>
+    </div></> : <p>No eligible golfers match.</p>}
+    </div>
+    <aside className="lineup-picker-roster" aria-label="Current lineup">
+      <h4>Your lineup <small>{roster.length}/8</small></h4>
+      {tiers.map(value => <div key={value} data-active-tier={tier === value}>
+        <strong>Tier {value}</strong>
+        <ul>{roster.filter(golfer => golfer.tier === value).map(golfer => <li key={golfer.id}>
+          {golfer.name}<small>{golfer.starting ? "Starter" : "Bench"}{golfer.captain && " · Captain"}</small>
+        </li>)}</ul>
+      </div>)}
+    </aside>
+    </div>
     </>}
   </dialog>;
 }
@@ -156,6 +209,6 @@ export default function TeamScorecard({ roster, heading, note, choices, pick, se
         </ul>
       </div>;
     })}
-    {slot && <SlotPicker slot={slot} golfers={choices(slot)} close={() => setSlot(null)} pick={pick} />}
+    {slot && <SlotPicker initialSlot={slot} roster={roster} choices={choices} close={() => setSlot(null)} pick={pick} />}
   </section>;
 }

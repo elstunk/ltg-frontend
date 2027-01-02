@@ -321,3 +321,11 @@ Practice standings show R1 through R4, finish bonus and total without opening
 individual rows. Unrevealed rounds and bonuses show a dash. Hover on a total
 to see the round score breakdown and the captain points already included.
 Opening a row exposes the same breakdown for touch and keyboard users.
+The starter editor and final lineup also show these six values for each
+golfer. Round cells reflect the golfer's saved starter role for that round.
+
+The slot picker uses a row layout with A, B and C tabs. It shows starts used
+or reserved and ten stat columns, with a dedicated Select action. On
+phones, the name and action stay visible while the stats scroll. Hovering
+shows a quick preview. Clicking the name opens the complete golfer profile.
+On wider screens, a read-only lineup summary sits beside the picker.
