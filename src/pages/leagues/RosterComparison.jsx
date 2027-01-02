@@ -74,7 +74,7 @@ function GolferSlot({ golfer, role, shared }) {
   </div>;
 }
 
-export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos }) {
+export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos, rivalry }) {
   const [leftId,setLeftId] = useState("");
   const [filter,setFilter] = useState("all");
   if (teams.length < 2) return <section className="league-panel">
@@ -109,6 +109,7 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
       </div>
       {margin != null && <p className="compare-margin">{margin === 0 ? "Tied on points" :
         <><strong>{margin > 0 ? left.name : right.name}</strong> leads by {points(Math.abs(margin))} pts</>}</p>}
+      {rivalry?.(left,right)}
       <table className="compare-table">
         <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
           <span className="team-badge-name"><TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span></span>

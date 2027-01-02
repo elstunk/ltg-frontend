@@ -309,7 +309,7 @@ function Roster({ id, data }) {
     </div>}
     {team && groups.some(({players}) => players.some(p => roster.includes(p.player_id) && status(p))) &&
       <section className="lineup-alert" aria-labelledby="golfer-status-heading">
-        <h2 id="golfer-status-heading">Golfer alerts</h2>
+        <h2 id="golfer-status-heading">Cut Desk</h2>
         {groups.flatMap(({players}) => players.filter(p => roster.includes(p.player_id) && status(p)).map(p => {
           const options = replacements(p, players);
           return <div key={p.player_id} className="lineup-alert-golfer">
@@ -318,8 +318,16 @@ function Roster({ id, data }) {
               <p>Replace this golfer on your roster before the tournament starts.</p>}
             {starters.includes(p.player_id) && !finished && !fieldUpdate &&
               (options.length ? <div className="ltg-actions">
-                {options.map(other => <button key={other.player_id} disabled={busy}
-                  onClick={() => changeStarter(other, p, players)}>Swap in {other.name}</button>)}
+                {options.map(other => {
+                  const times = [p.tee_time,other.tee_time].map(Date.parse).filter(Number.isFinite);
+                  const deadline = times.length ? new Date(Math.min(...times)) : null;
+                  return <div className="cut-desk-option" key={other.player_id}>
+                    <button disabled={busy} onClick={() => changeStarter(other, p, players)}>Swap in {other.name}</button>
+                    {deadline && <small>By <time dateTime={deadline.toISOString()}>
+                      {deadline.toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"})}
+                    </time></small>}
+                  </div>;
+                })}
               </div> : <p>No eligible same-tier bench golfer can swap in before tee lock.</p>)}
           </div>;
         }))}

@@ -82,6 +82,7 @@ logo_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAAj
 shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
+    "openingRoundBench": {"incoming": "Bench A", "outgoing": "Shared Golfer", "gain": 2.5},
     "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
                   {**shared_golfer, "captain": True, "points": 21.25},
                   {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False}]},
@@ -101,6 +102,8 @@ def respond(route):
             league_url + "/messages": {"posts": messages, "before": None},
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
+        replies[league_url + "/teams/24"] = {
+            "name": "Fairway Crew", "entries": [{**team["entries"][0], "points": 28}]}
         if path not in replies:
             errors.append(path)
             return route.abort()
@@ -303,6 +306,10 @@ with sync_playwright() as pw:
     fits(page)
     page.goto(base + league_url)
     expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="The Lumber Report").locator("..")).to_contain_text("The Rams won with 40 pts")
+    expect(page.get_by_role("heading", name="Bench Report Round 1")).to_be_visible()
+    page.locator("summary").filter(has_text="Chalk Watch").click()
+    expect(page.get_by_role("heading", name="Most rostered")).to_be_visible()
     expect(tournament_board.locator(".team-badge img")).to_have_count(1)
     expect(tournament_board.get_by_role("listitem").last.locator(".team-badge")).to_have_text("FC")
     page.get_by_role("tab", name="Season", exact=True).click()
@@ -318,6 +325,8 @@ with sync_playwright() as pw:
     page.get_by_role("link", name="Compare with Fairway Crew").click()
     assert dict(parse_qsl(urlparse(page.url).query)) == {"season":"2099","event":"14","opponent":"24"}
     expect(page.get_by_role("combobox", name="Second team")).to_have_value("24")
+    page.get_by_text("Rivalry Card", exact=True).click()
+    expect(page.get_by_role("list", name="Last five meetings")).to_contain_text("72.5 – 28")
     matchup = page.locator(".compare-table")
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_be_visible()
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False).locator(".team-badge img")).to_have_count(1)

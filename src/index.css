@@ -755,3 +755,22 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (pointer:fine) {
   .research-page .stat-table .text-control { min-height: 30px; }
 }
+
+.notebook-fold, .notebook-bench {
+  margin-top: 12px; border: 1px solid var(--line); border-radius: 7px;
+  padding: 0 8px; background: var(--ltg-paper);
+}
+.notebook-bench { padding: 7px 10px; }
+.notebook-fold summary {
+  min-height: 44px; align-content: center; cursor: pointer; font-weight: 750;
+}
+.notebook-fold summary small, .notebook-bench h3 small { color: #435344; font: 500 .8rem system-ui,sans-serif; }
+.notebook-fold h3, .notebook-bench h3, .notebook-heading h3 { margin: 2px 0; font: bold 1.14rem Georgia,serif; }
+.notebook-bench p { margin: 4px 0; }
+.notebook-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(195px,100%),1fr)); gap: 12px;
+}
+.notebook-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 3px 9px; }
+.notebook-heading a { display: inline-flex; align-items: center; min-height: 44px; }
+.notebook-unique { margin-bottom: 9px; }
+.cut-desk-option { display: grid; justify-items: start; gap: 2px; }

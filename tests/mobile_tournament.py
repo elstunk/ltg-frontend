@@ -103,7 +103,7 @@ try:
                 expect(page.get_by_text('fixture1 · Withdrawn', exact=True).first).to_be_visible()
                 expect(button('Submit Lineup')).to_be_disabled()
                 button('Refresh lineup').click()
-                expect(page.get_by_role('heading', name='Golfer alerts')).to_be_visible()
+                expect(page.get_by_role('heading', name='Cut Desk')).to_be_visible()
                 expect(page.get_by_text('Replace this golfer on your roster before the tournament starts.')).to_be_visible()
                 button('Remove fixture1').click()
                 open_picker()

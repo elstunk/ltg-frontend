@@ -8,6 +8,7 @@ import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
+import { BenchReport, ChalkWatch, LumberReport, RivalryResults } from "./LeagueNotebook.jsx";
 import PageHeader, { formatEventDate } from "../PageHeader.jsx";
 import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
@@ -237,6 +238,8 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
             </li>;
           })}
         </ol>
+        <ChalkWatch data={data} />
+        {Object.hasOwn(data,"openingRoundBench") && <BenchReport chance={data.openingRoundBench} />}
       </>}
   </>;
 }
@@ -304,7 +307,7 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
       </Link>
     </section>}
     <div className="league-overview">
-      <Panel title="League standings">
+      <Panel title="League standings" id={compact ? undefined : "league-standings"}>
         {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} logos={badges?.logos} />
           <p><Link to={leaguePath(league.id)}>Open league standings</Link></p></> :
           <LeagueStandingTabs league={league} logos={badges?.logos} params={params} setParams={setParams} />}
@@ -356,6 +359,8 @@ export function LeagueHome() {
   const league = result.data;
   const messagesPath = base + "/messages";
   const messages = useLeagueData(league ? messagesPath : null);
+  const latest = league?.events.filter(event => event.final).at(-1);
+  const report = useLeagueData(latest ? base + "/tournaments/" + latest.id + "/rosters" : null);
   const history = useLeagueData(league?.has_history ? base + "/history" : null);
   const archive = history.data?.archive;
   const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking);
@@ -366,6 +371,7 @@ export function LeagueHome() {
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
     <a href="#league-schedule">Schedule</a>
+    {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
     <a href="#message-board">Message board</a>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
@@ -379,6 +385,8 @@ export function LeagueHome() {
         <h2 id="league-stats-title">League stats</h2>
         <CareerCharts archive={archive} base={base} Panel={Panel} />
       </section>}
+      {latest && <LumberReport data={report.data} event={{...latest,season:league.season}} base={base}
+        turkeyWatch={league.turkeyWatch} />}
       <LeagueMessages key={league.id} result={messages} teamPath={id => teamPath(league.id,id)}
         loadOlder={before => leagueApi(messagesPath + "?before=" + encodeURIComponent(before))}
         publish={body => leagueApi(messagesPath,{method:"POST",body})} />
@@ -473,12 +481,25 @@ export function LeagueCompare() {
           <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
             logos={badges?.logos}
+            rivalry={(left,right) => <LeagueRivalry key={left.id + "-" + right.id}
+              leftPath={teamPath(leagueId,left.id)} rightPath={teamPath(leagueId,right.id)} />}
             opponentId={params.get("opponent") ?? ""} setOpponentId={opponent =>
               setParams({event:event.id, ...(season ? {season} : {}), opponent}, {replace:true})}
             note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +
               (data.final ? " · Final points" : data.scoredRounds ? ` · Points through round ${data.scoredRounds}` : " · No points posted yet")} />}
     </>}
   </Frame>;
+}
+
+function LeagueRivalry({ leftPath, rightPath }) {
+  const [open,setOpen] = useState(false);
+  const left = useLeagueData(open ? leftPath : null);
+  const right = useLeagueData(open ? rightPath : null);
+  return <details className="notebook-fold" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Rivalry Card</summary>
+    {open && (!left.data ? <Loading result={left} /> : !right.data ? <Loading result={right} /> :
+      <RivalryResults left={left.data} right={right.data} />)}
+  </details>;
 }
 
 export function LeagueHistory() {
