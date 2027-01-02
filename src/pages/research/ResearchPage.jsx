@@ -70,7 +70,7 @@ export default function ResearchPage() {
     {error ? <div role="alert" className="page-alert">{error} <button onClick={() => setAttempt(value => value + 1)}>Retry</button></div> : !data ? <p role="status">Loading research…</p> : !field.length ? <>
       <p role="status">{data.field_only && data.meta?.status === "upcoming" ?
         "Field pending. Check back when the player list is published." : "Player data is unavailable for this tournament."}</p>
-      <Link to="/">Choose another tournament</Link>
+      <Link to="/tournaments">Choose another tournament</Link>
     </> : <>
       <section className="league-panel">
         <h2>Tournament field</h2>

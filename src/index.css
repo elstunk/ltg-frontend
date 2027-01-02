@@ -359,7 +359,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .league-form { display: grid; gap: 10px; max-width: 32rem; margin: 0 0 14px; }
 .league-form h3 { margin: 0; }
 .league-form label { display: grid; gap: 4px; font-weight: 600; }
-.league-form :is(input:not([type="checkbox"]),textarea), .league-season select { width: 100%; padding: 10px; border: 1px solid #a99d83; border-radius: 5px; font: inherit; background: #fffdf5; color: #213e2f; }
+.league-form :is(input:not([type="checkbox"]),textarea), .league-season select { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #a99d83; border-radius: 5px; font: inherit; background: #fffdf5; color: #213e2f; }
 .league-form .league-check { display: flex; align-items: center; }
 .league-form button { justify-self: start; }
 .league-page button.league-primary { color: var(--ltg-cream); background: var(--ltg-forest); }
@@ -875,4 +875,142 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .golf-news-satire h3,
 .golf-news-satire small {
   margin-block: 0 .3rem;
+}
+
+/* Tournament week and the manager's scorecard */
+.league-week {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid #ae8225;
+  border-radius: 10px;
+  background: linear-gradient(112deg, #fff7db, var(--ltg-paper) 74%);
+}
+.league-week-title { min-width: 0; }
+.league-week-title h2 {
+  color: var(--ltg-forest);
+  font: 700 clamp(1.4rem, 3.5vw, 2.15rem) Georgia, serif;
+  margin: .2rem 0 .35rem;
+}
+.league-week-title p { margin: 0; font-size: .87rem; color: #435344; }
+.league-week-title p:first-child { font-weight: 750; }
+.league-week-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.league-page .league-week-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 6px;
+  padding-inline: .75rem;
+  font-size: .86rem;
+  font-weight: 700;
+}
+.league-page .league-week-actions .week-primary {
+  color: var(--ltg-paper);
+  background: var(--ltg-forest);
+  text-decoration: none;
+}
+.tournament-picker { align-items: end; }
+.tournament-stamp {
+  padding: .45rem .65rem;
+  border: 1px solid #b3c2ae;
+  border-radius: 5px;
+  background: #e9f0e4;
+  color: var(--ltg-forest);
+  font-weight: 700;
+}
+.tournament-view-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin: 0 0 14px;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #eee7d3;
+}
+.ltg-page .tournament-view-tabs button {
+  padding-inline: 3px;
+  min-width: 0;
+  background: transparent;
+  border-color: transparent;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.ltg-page .tournament-view-tabs button[aria-pressed="true"] {
+  color: var(--ltg-paper);
+  background: var(--ltg-forest);
+}
+.your-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 13px;
+  color: var(--ltg-forest);
+  background: #fff3cc;
+  border: 1px solid #dfcd90;
+  border-inline-start: 3px solid #9b771f;
+  border-radius: 7px;
+}
+.your-card-team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.your-card-team small { display: block; font-size: .76rem; }
+.your-card-team a { font: 700 1.06rem Georgia, serif; }
+.your-card dl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; }
+.your-card dt { font-size: .76rem; }
+.your-card dd { margin: 0; font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.scorecard-tools { margin-block: 10px; }
+.scorecard-tools input { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--ltg-paper); color: var(--ltg-forest); }
+.scorecard-filter-count { margin: 4px 0 8px; font-size: .82rem; }
+.league-tournament-line dl [data-current="true"] {
+  border-color: #a98a42;
+  background: #f3ecda;
+}
+.league-tournament-line dl [data-current="true"] dd { font-weight: 750; }
+.round-room-tools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); gap: 0 10px; align-items: start; }
+.round-room-tools .league-panel > h2 { font-size: 1.05rem; }
+.clubhouse-nav { position: relative; }
+.clubhouse-nav summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--ltg-paper);
+  font-weight: 650;
+}
+.clubhouse-nav > div {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  min-width: 12rem;
+  padding: 6px 10px;
+  border: 1px solid #819781;
+  border-radius: 7px;
+  background: var(--ltg-forest);
+  box-shadow: 0 8px 15px #17291e40;
+}
+.clubhouse-nav > div > a { display: flex; }
+.ltg-page .clubhouse-nav > div > button { margin-block: 4px; }
+.lineup-save-card { justify-content: space-between; }
+.lineup-save-card[data-pending="false"] { border-top-color: #64846c; }
+.lineup-save-meta { display: grid; gap: 2px; min-width: 0; }
+.lineup-save-meta small { color: #435344; }
+.lineup-save-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+.lineup-preferences {
+  margin: 12px 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.lineup-preferences summary { min-height: 44px; align-content: center; font-weight: 650; cursor: pointer; }
+.lineup-preferences summary small { margin-inline-start: .45rem; color: #435344; }
+.lineup-preferences .lineup-cut-protection { border: 0; margin: 0; padding: 0 0 .7rem; }
+@media (max-width: 620px) {
+  .clubhouse-nav[open] { width: 100%; }
+  .clubhouse-nav > div { position: static; box-shadow: none; }
 }

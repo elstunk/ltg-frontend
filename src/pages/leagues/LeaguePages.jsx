@@ -78,9 +78,9 @@ function useTournamentPolling(active,refresh) {
   },[active,refresh]);
 }
 
-function Frame({ title, children, navigation, logo }) {
+function Frame({ title, children, navigation, logo, home = false }) {
   return <main className="ltg-page league-page">
-    <PageHeader title={title} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
+    <PageHeader title={title} home={home} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
       navigation={navigation} />
     {children}
   </main>;
@@ -180,123 +180,158 @@ function StandingFigures({ league, board = 0 }) {
   </dl>;
 }
 
-function TournamentStandings({ league, event, chooseEvent, logos }) {
+const tournamentViews = [
+  ["scores","Scores"], ["round","Round Room"], ["notebook","Notebook"]
+];
+
+function TournamentStandings({ league, event, chooseEvent, logos, view, chooseView }) {
   const base = leaguePath(league.id);
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
   const data = result.data;
   useTournamentPolling(Boolean(event && !event.final && !data?.final),result.refresh);
+  const active = tournamentViews.some(([key]) => key === view) ? view : "scores";
+  const [roundVisited,setRoundVisited] = useState(active==="round");
+  useEffect(() => {
+    if (active==="round") setRoundVisited(true);
+  },[active]);
   const teams = data?.revealed ? [...data.teams].sort((a,b) =>
     (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)) : [];
-  const ownSubmitted = teams.some(team => team.id === data.ownTeamId);
   const comparePath = opponent => base + "/compare?" + new URLSearchParams({
     season:league.season, event:event.id, ...(opponent == null ? {} : {opponent})
   });
   if (!event) return <p>No tournaments on the league schedule yet.</p>;
   return <>
-    <div className="league-standing-options">
-      <label>Tournament<select value={event.id} onChange={e => chooseEvent(e.target.value)}>
+    <div className="league-standing-options tournament-picker">
+      <label>Event<select value={event.id} onChange={e => chooseEvent(e.target.value)}>
         {league.events.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </select></label>
-      {teams.length > 1 && <Link className="league-compare-action" to={comparePath()}>Compare rosters</Link>}
+      {data && <small className="tournament-stamp">{data.final ? "Final" : data.revealed && data.round ?
+        `Round ${data.round}` : "Before first tee"}</small>}
     </div>
-    {data?.revealed && <TournamentPulse key={"pulse-" + event.id} data={data} comparePath={comparePath}
-      scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />}
-    {!data ? <Loading result={result} /> : !data.revealed ?
-      <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
-      !teams.length ? <p>No lineups submitted for this tournament.</p> :
-      <>
-        <p className="ltg-muted">{data.final ? "Final standings" : data.scoredRounds ?
-          `Points through round ${data.scoredRounds}` : "Waiting for the first round’s scores."}</p>
-        <StatStrip label="League tournament statistics" stats={[
-          ["Lineups submitted",teams.length],
-          ...(data.scoredRounds ? [
-            ["League best",maximum(teams.map(team => team.total).filter(Number.isFinite))],
-            ["League average",average(teams.map(team => team.total).filter(Number.isFinite))],
-            ...(teams.length > 1 ? [["Lead over second",teams[0].total-teams[1].total]] : [])
-          ] : [])
-        ]} />
-        <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
-          {teams.map(team => {
-            const own = team.id === data.ownTeamId;
-            return <li key={team.id} data-own={own}>
-              <div className="league-tournament-team">
-                <span aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
-                <div><Link className="team-badge-name" to={teamPath(league.id, team.id)}>
-                  <TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span>
-                </Link>{own && <small>Your team</small>}</div>
-                <strong>{points(team.total)} <small>pts</small></strong>
-              </div>
-              <div className="league-tournament-line">
-                <dl>{["R1","R2","R3","R4","Bonus"].map((label,index) =>
-                  <div key={label}><dt>{label}</dt><dd>{points(index === 4 ? team.bonus : team.daily?.[index])}</dd></div>)}</dl>
-                {ownSubmitted && !own && <Link className="league-compare-action" to={comparePath(team.id)}
-                  aria-label={`Compare with ${team.name}`}>Compare</Link>}
-              </div>
-            </li>;
-          })}
-        </ol>
-        {data.trials && <ScoringTrials key={event.id} data={data} />}
-        <SundayScenarios key={event.id} data={data} />
+    <div className="tournament-view-tabs" role="group" aria-label="Tournament views">
+      {tournamentViews.map(([key,label]) => <button type="button" key={key} aria-pressed={key===active}
+        onClick={() => chooseView(key)}>{label}</button>)}
+    </div>
+    {!data ? <Loading result={result} /> : <>
+      <div hidden={active!=="scores"}>
+        {!data.revealed ?
+          <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
+          !teams.length ? <p>No lineups submitted for this tournament.</p> :
+          <TournamentScorecard key={event.id} data={data} event={event} league={league} teams={teams}
+            logos={logos} comparePath={comparePath} />}
+      </div>
+      {(active==="round" || roundVisited) && <div hidden={active!=="round"}>
+        {data.round>0 ? <RoundRoom visible={active==="round"} data={data} league={league} event={event} /> :
+          <p>The Round Room opens after tee times are posted.</p>}
+      </div>}
+      {active==="notebook" && (data.revealed && teams.length ? <div className="tournament-notebook">
         <ChalkMatchup data={data} />
         <BenchReceipts rounds={data.bench} />
+        <SundayScenarios key={event.id} data={data} />
+        {data.trials && <ScoringTrials key={event.id} data={data} />}
         <ChalkWatch data={data} />
-      </>}
-    {data?.round > 0 && <YardageRoom key={"yardage-" + event.id} data={data} league={league} event={event} />}
-    {data?.round > 0 && <RoundRoom key={"room-" + event.id} data={data} league={league} event={event} />}
+      </div> : <p>Round analysis appears here as lineups and scores are revealed.</p>)}
+    </>}
   </>;
 }
 
-function YardageRoom({ data, league, event }) {
-  const [open,setOpen] = useState(false);
+function TournamentScorecard({ data, event, league, teams, logos, comparePath }) {
+  const [query,setQuery] = useState("");
+  const own = teams.find(team => team.id===data.ownTeamId);
+  const shown = teams.filter(team => team.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const latest = data.scoredRounds-1;
+  return <>
+    {own && <section className="your-card" aria-label="Your tournament card">
+      <div className="your-card-team">
+        <TeamBadge name={own.name} logo={logos?.[own.id]} />
+        <div><small>Your card</small><Link to={teamPath(league.id,own.id)}>{own.name}</Link></div>
+      </div>
+      <dl>
+        <div><dt>Rank</dt><dd>{points(own.rank)}</dd></div>
+        {latest>=0 && <div><dt>Round {data.scoredRounds}</dt><dd>{points(own.daily?.[latest])}</dd></div>}
+        <div><dt>Total</dt><dd>{points(own.total)}</dd></div>
+      </dl>
+    </section>}
+    <TournamentPulse data={data} comparePath={comparePath}
+      scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
+    <div className="league-standing-options scorecard-tools">
+      {teams.length>1 && <label>Find a team<input type="search" value={query}
+        onChange={e => setQuery(e.target.value)} placeholder="Team name" /></label>}
+      {teams.length>1 && <Link className="league-compare-action" to={comparePath()}>Compare rosters</Link>}
+    </div>
+    {latest<0 && <p className="ltg-muted">Waiting for the first round’s scores.</p>}
+    {query.trim() && <p className="scorecard-filter-count" role="status">{shown.length} of {teams.length} teams</p>}
+    {!shown.length && <p>No teams match that search. <button type="button" onClick={() => setQuery("")}>Clear search</button></p>}
+    <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
+      {shown.map(team => {
+        const isOwn = team.id === own?.id;
+        return <li key={team.id} data-own={isOwn}>
+          <div className="league-tournament-team">
+            <span aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
+            <div><Link className="team-badge-name" to={teamPath(league.id, team.id)}>
+              <TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span>
+            </Link>{isOwn && <small>Your team</small>}</div>
+            <strong>{points(team.total)} <small>pts</small></strong>
+          </div>
+          <div className="league-tournament-line">
+            <dl>{["R1","R2","R3","R4","Bonus"].map((label,index) =>
+              <div key={label} data-current={index===latest || (index===4 && data.final)}>
+                <dt>{label}</dt><dd>{points(index===4 ? team.bonus : team.daily?.[index])}</dd></div>)}</dl>
+            {own && !isOwn && <Link className="league-compare-action" to={comparePath(team.id)}
+              aria-label={`Compare with ${team.name}`}>Compare</Link>}
+          </div>
+        </li>;
+      })}
+    </ol>
+    <details className="notebook-fold">
+      <summary>Field at a glance</summary>
+      <StatStrip label="League tournament statistics" stats={[
+        ["Lineups submitted",teams.length],
+        ...(latest>=0 ? [
+          ["League best",maximum(teams.map(team => team.total).filter(Number.isFinite))],
+          ["League average",average(teams.map(team => team.total).filter(Number.isFinite))],
+          ...(teams.length>1 ? [["Lead over second",teams[0].total-teams[1].total]] : [])
+        ] : [])
+      ]} />
+    </details>
+  </>;
+}
+
+function RoundRoom({ data, league, event, visible }) {
   const [selected,setSelected] = useState(null);
   const last = Math.min(4,data.round);
   const round = selected ?? last;
-  const path = leaguePath(league.id) + "/tournaments/" + event.id + "/rounds/" + round + "/yardage";
-  const result = useLeagueData(open ? path : null);
-  useTournamentPolling(open && !data.final,result.refresh);
-  return <details className="notebook-fold" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Yardage Book</summary>
-    {open && <>
-      <label className="budget-selector">Yardage Book round<select value={round} onChange={e => setSelected(Number(e.target.value))}>
-        {Array.from({length:last},(_,i) => <option key={i} value={i+1}>Round {i+1}</option>)}
-      </select></label>
-      <YardageBook key={round} result={result} save={body => leagueApi(path,{method:"PUT",body})} />
-    </>}
-  </details>;
+  return <section className="round-room" aria-label="Round Room">
+    <label className="budget-selector">Round to follow<select value={round} onChange={e => setSelected(Number(e.target.value))}>
+      {Array.from({length:last},(_,i) => <option key={i} value={i+1}>Round {i+1}</option>)}
+    </select></label>
+    <RoundActivity key={round} round={round} data={data} league={league} event={event} visible={visible} />
+  </section>;
 }
 
-function RoundRoom({ data, league, event }) {
-  const [open,setOpen] = useState(false);
-  const [selected,setSelected] = useState(null);
-  const last = Math.min(4,data.round);
-  const round = selected ?? last;
-  return <details className="notebook-fold round-room" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Round Thread &amp; Make the Call</summary>
-    {open && <>
-      <label className="budget-selector">Round to follow<select value={round} onChange={e => setSelected(Number(e.target.value))}>
-        {Array.from({length:last},(_,i) => <option key={i} value={i + 1}>Round {i + 1}</option>)}
-      </select></label>
-      <RoundActivity key={round} round={round} data={data} league={league} event={event} />
-    </>}
-  </details>;
+function RoundYardage({ path, polling }) {
+  const result = useLeagueData(path);
+  useTournamentPolling(polling,result.refresh);
+  return <YardageBook result={result} save={body => leagueApi(path,{method:"PUT",body})} />;
 }
 
-function RoundActivity({ round, data, league, event }) {
+function RoundActivity({ round, data, league, event, visible }) {
   const base = leaguePath(league.id);
   const query = new URLSearchParams({event:event.id,round});
-  const callPath = base + "/tournaments/" + event.id + "/rounds/" + round + "/call";
+  const roundPath = base + "/tournaments/" + event.id + "/rounds/" + round;
+  const callPath = roundPath + "/call";
   const threadPath = base + "/messages?" + query;
   const call = useLeagueData(callPath);
   const thread = useLeagueData(data.revealed ? threadPath : null);
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
-  useTournamentPolling(!data.final,call.refresh);
+  useTournamentPolling(visible && !data.final,call.refresh);
   useEffect(() => {
     const delay = Date.parse(call.data?.call?.closesAt) - Date.now();
-    if (!call.data?.call?.open || !(delay > 0 && delay < 60000)) return;
+    if (!visible || !call.data?.call?.open || !(delay > 0 && delay < 60000)) return;
     const timer = setTimeout(call.refresh,delay + 500);
     return () => clearTimeout(timer);
-  },[call.data,call.refresh]);
+  },[call.data,call.refresh,visible]);
 
   async function vote(player,pair) {
     if (pending) return;
@@ -312,7 +347,12 @@ function RoundActivity({ round, data, league, event }) {
     }
   }
   return <>
-    <MakeTheCall result={call} pending={pending} error={error} onVote={vote} />
+    <div className="round-room-tools">
+      <MakeTheCall result={call} pending={pending} error={error} onVote={vote} />
+      <Panel title="Yardage Book">
+        <RoundYardage path={roundPath+"/yardage"} polling={visible && !data.final} />
+      </Panel>
+    </div>
     {data.revealed ? <LeagueMessages result={thread} heading={`Round ${round} Thread`}
       notice={roundLead(data.teams,round)}
       teamPath={id => teamPath(league.id,id)} loadOlder={before => leagueApi(threadPath + "&before=" + encodeURIComponent(before))}
@@ -350,8 +390,9 @@ function LeagueStandingTabs({ league, logos, params, setParams }) {
         }}>{tab}</button>)}
     </div>
     <div role="tabpanel" id={tabId+"panel"} aria-labelledby={tabId+active} tabIndex={0}>
-      {active === "Tournament" ? <TournamentStandings league={league} event={event}
-        chooseEvent={value => change("event",value)} logos={logos} /> : <>
+      {active === "Tournament" ? <TournamentStandings key={event?.id} league={league} event={event}
+        chooseEvent={value => change("event",value)} logos={logos}
+        view={params.get("view")} chooseView={value => change("view",value)} /> : <>
         {active === "Segment" && <div className="league-standing-options">
           <label>Segment<select value={segment} onChange={e => change("segment",e.target.value)}>
             {[1,2,3].map(n => <option key={n} value={n}>Segment {n}</option>)}
@@ -371,18 +412,45 @@ function LeagueOverview({ league, params, setParams }) {
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
   const live = next?.status === "live";
+  const latest = league.events.filter(event => event.final).at(-1);
+  const featured = next ?? latest;
+  const eventView = key => "?" + new URLSearchParams({
+    standings:"tournament",event:featured.id,view:key,
+    ...(league.season==null ? {} : {season:league.season})
+  }) + "#league-standings";
+  const lineupState = featured ? {leagueScores:leaguePath(league.id)+eventView("scores")} : undefined;
   return <>
-    {next && <section className="league-tournament-callout" aria-label={live ? "Tournament in progress" : "Next tournament"}>
-      <div>
-        <p className="ltg-muted">{live ? "In progress" : "Next on the tee"}</p>
-        <h3>{next.name}</h3>
-        {!live && <p>{next.startsAt ? <>Lineup deadline <time dateTime={next.startsAt}>
+    {featured && <section className="league-week" aria-label={live ? "Tournament in progress" : next ? "Next tournament" : "Last tournament"}>
+      <div className="league-week-title">
+        <p>{live ? "On the course" : next ? "Next on the tee" : "Last on the card"}</p>
+        <h2>{featured.name}</h2>
+        {next && !live && <p>{next.startsAt ? <>First tee <time dateTime={next.startsAt}>
           {new Date(next.startsAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
         </time></> : "Tee times pending"}</p>}
       </div>
-      <Link to={(next.startsAt ? "/lineup/" : "/research/") + next.id}>
-        {next.startsAt ? live ? "Manage lineup" : "Build lineup" : "Research tournament"}
-      </Link>
+      <div className="league-week-actions">
+        {live || !next ? <>
+          <Link className="week-primary" to={eventView("scores")}>{live ? "Check scores" : "See results"}</Link>
+          <Link state={lineupState} to={live && next.startsAt ? "/lineup/"+next.id : eventView("notebook")}>
+            {live && next.startsAt ? "Manage lineup" : "Open notebook"}
+          </Link>
+        </> : <>
+          <Link className="week-primary" state={lineupState} to={(next.startsAt ? "/lineup/" : "/research/")+next.id}>
+            {next.startsAt ? "Build lineup" : "Research tournament"}
+          </Link>
+          {next.startsAt && <Link to={eventView("round")}>Open Round Room</Link>}
+        </>}
+      </div>
+    </section>}
+    {!featured && league.has_practice && <section className="league-week" aria-label="Practice replay">
+      <div className="league-week-title">
+        <p>Warm-up round</p>
+        <h2>Practice at Augusta</h2>
+        <p>Build a lineup and replay the 2026 Masters against 11 sample teams.</p>
+      </div>
+      <div className="league-week-actions">
+        <Link className="week-primary" to={leaguePath(league.id)+"/practice"}>Play practice replay</Link>
+      </div>
     </section>}
     <div className="league-overview">
       <Panel title="League standings" id="league-standings">
@@ -392,7 +460,7 @@ function LeagueOverview({ league, params, setParams }) {
         <Panel title="From the commissioner">
           <p className="league-announcement">{league.announcement || "Nothing pinned to the board yet."}</p>
         </Panel>
-        {league.has_practice && <Panel title="Practice replay">
+        {featured && league.has_practice && <Panel title="Practice replay">
           <p>Take a practice lap at Augusta. Build a lineup and replay the 2026 Masters against 11 sample teams.</p>
           <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
         </Panel>}
@@ -424,6 +492,11 @@ export function LeagueHome() {
   const base = leaguePath(leagueId);
   const result = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = result.data;
+  const {hash,search} = useLocation();
+  const loaded = Boolean(league);
+  useEffect(() => {
+    if (loaded && hash==="#league-standings") document.getElementById("league-standings")?.scrollIntoView();
+  },[loaded,hash,search]);
   const messagesPath = base + "/messages";
   const messages = useLeagueData(league ? messagesPath : null);
   const latest = league?.events.filter(event => event.final).at(-1);
@@ -431,19 +504,32 @@ export function LeagueHome() {
   const history = useLeagueData(league?.has_history ? base + "/history" : null);
   const archive = history.data?.archive;
   const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking);
-  return <Frame title={league?.name || "League"} navigation={league && <>
-    <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
-    <Link to="/tournaments">Tournaments</Link>
-    {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
-    {hasCharts && <a href="#league-stats">League stats</a>}
-    <Link to={base + "/finance"}>Finance</Link>
-    <Link to={base + "/rules"}>Rules</Link>
-    <a href="#league-schedule">Schedule</a>
-    {league.season != null && <a href="#league-toolkit">Start Budget &amp; Cup</a>}
-    {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
+  return <Frame title={league?.name || "League"} home navigation={league && <>
+    <Link to={teamPath(leagueId,league.team_id)}>My team</Link>
+    <a href="#league-standings">Standings</a>
     <a href="#message-board">Message board</a>
-    {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
-    <button type="button" onClick={signOut}>Sign out</button>
+    <details className="clubhouse-nav" onClick={e => {
+      if (e.target.closest("a")) e.currentTarget.open = false;
+    }} onKeyDown={e => {
+      if (e.key === "Escape" && e.currentTarget.open) {
+        e.currentTarget.open = false;
+        e.currentTarget.querySelector("summary").focus();
+      }
+    }}>
+      <summary>Clubhouse</summary>
+      <div>
+        <Link to="/tournaments">All tournaments</Link>
+        <a href="#league-schedule">League schedule</a>
+        {league.has_history && <Link to={base+"/history"}>Lumber History</Link>}
+        {hasCharts && <a href="#league-stats">League stats</a>}
+        {league.season != null && <a href="#league-toolkit">Start Budget &amp; Cup</a>}
+        {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
+        <Link to={base+"/finance"}>Finance</Link>
+        <Link to={base+"/rules"}>Rules</Link>
+        {league.commissioner && <Link to={base+"/settings"}>Commissioner settings</Link>}
+        <button type="button" onClick={signOut}>Sign out</button>
+      </div>
+    </details>
   </>}>
     {!league ? <Loading result={result} /> : <>
       {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e =>

@@ -50,7 +50,13 @@ export function TournamentPulse({ data, scope, comparePath }) {
   const ownOnly = own?.roster.filter(golfer => !rival?.roster.some(other => other.id === golfer.id)) ?? [];
   const shared = (own?.roster.length ?? 0) - ownOnly.length;
 
-  return <section className="tournament-pulse" aria-label="Tournament check-in">
+  const recap = [
+    rankChanged ? `Rank ${before.rank} → ${own.rank}` : "",
+    teamChange ? `${signed(teamChange)} pts` : ""
+  ].filter(Boolean).join(" · ");
+  return <details className="notebook-fold tournament-checkin">
+    <summary>Since You Left <small>{recap || "& Follow a Rival"}</small></summary>
+    <section className="tournament-pulse" aria-label="Tournament check-in">
     <div>
       <h3>Since You Left</h3>
       {scoredAt ? <p className="ltg-muted">Scores posted {scoredAt}</p> : <p>No confirmed scoring update yet.</p>}
@@ -84,7 +90,8 @@ export function TournamentPulse({ data, scope, comparePath }) {
         <Link to={comparePath(rival.id)}>Compare with {rival.name}</Link>
       </>}
     </div>}
-  </section>;
+    </section>
+  </details>;
 }
 
 export function roundLead(teams,round) {

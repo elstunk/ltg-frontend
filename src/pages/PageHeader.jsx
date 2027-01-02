@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 export default function PageHeader({ title, subtitle, details, navigation, navigationLabel, logo, home = false }) {
   return <header className="ltg-banner page-masthead">
@@ -15,10 +15,13 @@ export default function PageHeader({ title, subtitle, details, navigation, navig
 
 export function TournamentNav({ id, canBuild = true }) {
   const path = encodeURIComponent(id);
+  const returnTo = useLocation().state?.leagueScores;
+  const state = typeof returnTo==="string" && /^\/leagues\/\d+\?/.test(returnTo) ? {leagueScores:returnTo} : undefined;
   return <>
-    <NavLink to={`/research/${path}`}>Research</NavLink>
-    {canBuild && <NavLink to={`/lineup/${path}`}>Lineup</NavLink>}
-    <NavLink to={`/leaderboard/${path}`}>Leaderboard</NavLink>
+    {state && <Link to={returnTo}>League scores</Link>}
+    <NavLink state={state} to={`/research/${path}`}>Research</NavLink>
+    {canBuild && <NavLink state={state} to={`/lineup/${path}`}>Lineup</NavLink>}
+    <NavLink state={state} to={`/leaderboard/${path}`}>Leaderboard</NavLink>
   </>;
 }
 

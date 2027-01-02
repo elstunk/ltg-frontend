@@ -10,6 +10,8 @@ import PageHeader, { TournamentNav } from "../PageHeader.jsx";
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
 
 const limits = { A: 2, B: 4, C: 2 };
+const sameGolfers = (left = [], right = []) => Array.isArray(left) && Array.isArray(right) &&
+  left.length === right.length && left.every(id => right.includes(id));
 const read = key => {
   try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
 };
@@ -61,8 +63,9 @@ function Roster({ id, data }) {
   }));
   const [draft, setDraft] = useState(() => {
     const stored = read(key);
+    const keepsLockedPicks = sameGolfers(team?.roster,stored.roster) && team?.captain === stored.captain;
     const source = team && (team.round !== stored.round || team.version !== stored.version ||
-      team.revision !== stored.revision || team.rosterLocked) ? team : stored;
+      team.revision !== stored.revision || (team.rosterLocked && !keepsLockedPicks)) ? team : stored;
     const roster = groups.flatMap(({ tier, players }) => {
       const picks = Array.isArray(source.roster) ? source.roster : [source[tier]];
       const valid = new Map(players.map(p => [String(p.player_id),p.player_id]));
@@ -278,20 +281,38 @@ function Roster({ id, data }) {
     hasHistory:Boolean(localStorage.getItem("ltg_session")), scores:scoresById
   };
   const firstTier = groups.find(({tier,players}) => count(players,roster) < limits[tier])?.tier ?? "A";
-  const cannotSave = !team || !editable || !complete || starters.some(exhausted) ||
-    (!frozen && data.player_form.some(p => status(p) === "Withdrawn" && roster.includes(p.player_id)));
-  const actions = <div className="draft-action-bar" id={picking ? undefined : "lineup-save"}>
-    {message && <p role="status">{message}</p>}
-    {!complete && !finished && <p className="ltg-muted">Fill eight spots, assign four starters, and choose a captain to save.</p>}
-    <span>{roster.length}/8 picked · {starters.length}/4 starting</span>
-    <button type="button" className="league-primary" disabled={cannotSave} onClick={submit}>Submit Lineup</button>
-    {!picking && !finished && <button type="button" disabled={busy} onClick={() => {
-      setDraft({roster:team?.roster || [],starters:team?.starters || [],captain:team?.captain ?? null,
-        cutProtection:team?.cutProtection ?? false,cutPriority:team?.cutPriority ?? []});
-      setMessage("");
-    }}>Clear Draft</button>}
-  </div>;
   const nameFor = id => data.player_form.find(p => p.player_id === id)?.name ?? id;
+  const savedLineup = Boolean(team?.version);
+  const activePriority = (cutPriority ?? []).filter(id => roster.includes(id));
+  const hasEdits = !sameGolfers(team?.roster,roster) || !sameGolfers(team?.starters,starters) ||
+    (team?.captain ?? null) !== captain || Boolean(team?.cutProtection) !== Boolean(cutProtection) ||
+    JSON.stringify(team?.cutPriority ?? []) !== JSON.stringify(activePriority);
+  const needsRefresh = Boolean(fieldUpdate);
+  const blocked = starters.some(exhausted) ||
+    (!frozen && data.player_form.some(p => status(p) === "Withdrawn" && roster.includes(p.player_id)));
+  const cannotSave = !team || !editable || !complete || blocked || (savedLineup && !hasEdits);
+  const saveState = busy ? "Working…" : needsRefresh ? "Refresh to save" : !complete ? "Lineup incomplete" :
+    blocked ? "Lineup needs attention" : !team ? "Draft on this device" :
+    hasEdits || !savedLineup ? "Unsaved changes" : "Lineup saved";
+  const feedback = message === "Lineup saved." && hasEdits ? "" : message;
+  const actions = <div className="draft-action-bar lineup-save-card" id={picking ? undefined : "lineup-save"}
+    data-pending={hasEdits || needsRefresh}>
+    <div className="lineup-save-meta">
+      <strong role="status">
+        {feedback === "Lineup saved." ? feedback : saveState}
+        {feedback && feedback !== "Lineup saved." && <small>{feedback}</small>}
+      </strong>
+      <small>{roster.length}/8 picked · {starters.length}/4 starting{captain ? ` · ${nameFor(captain)} (C)` : " · Captain needed"}</small>
+    </div>
+    <div className="lineup-save-buttons">
+      <button type="button" className="league-primary" disabled={cannotSave} onClick={submit}>Submit Lineup</button>
+      {!picking && hasEdits && <button type="button" disabled={busy} onClick={() => {
+        setDraft({roster:team?.roster || [],starters:team?.starters || [],captain:team?.captain ?? null,
+          cutProtection:team?.cutProtection ?? false,cutPriority:team?.cutPriority ?? []});
+        setMessage("");
+      }}>{savedLineup ? "Revert changes" : "Clear Draft"}</button>}
+    </div>
+  </div>;
   const benchB = roster.filter(id => !starters.includes(id) &&
     groups.find(group => group.tier === "B").players.some(p => p.player_id === id));
   const priorityB = cutPriority?.find(id => benchB.includes(id)) ?? benchB[0];
@@ -313,8 +334,9 @@ function Roster({ id, data }) {
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
       <button disabled={busy} className="league-primary" onClick={join}>Join tournament</button>}
     {!team && !localStorage.getItem("ltg_session") && <p><Link to={`/auth/login?event=${encodeURIComponent(id)}`}>Sign in</Link> to join or save your lineup.</p>}
-    {team && !finished && <fieldset className="lineup-cut-protection" disabled={!editable}>
-      <legend>Cut protection</legend>
+    {team && !finished && <details className="lineup-preferences">
+      <summary>Cut protection <small>{cutProtection ? "On" : "Off"}{Boolean(cutProtection)!==Boolean(team.cutProtection) ? " · unsaved" : ""}</small></summary>
+      <fieldset className="lineup-cut-protection" aria-label="Cut protection settings" disabled={!editable}>
       <label className="cut-protection-toggle"><input type="checkbox" checked={Boolean(cutProtection)}
         onChange={e => setDraft({...draft,cutProtection:e.target.checked})} /> Auto-swap cut starters</label>
       <small>Save your lineup to apply this setting. Eligible same-tier bench golfers fill open spots when the next round opens.</small>
@@ -323,7 +345,8 @@ function Roster({ id, data }) {
           {benchB.map(id => <option key={id} value={id}>{nameFor(id)}</option>)}
         </select>
       </label>}
-    </fieldset>}
+      </fieldset>
+    </details>}
     {team?.cutSwaps?.length > 0 && <ul className="lineup-cut-log" aria-label="Automatic cut swaps">
       {team.cutSwaps.map(({round,incoming,outgoing}) => <li key={round + ":" + outgoing}>
         Round {round} · {nameFor(incoming)} replaced {nameFor(outgoing)} after the cut.
@@ -362,7 +385,7 @@ function Roster({ id, data }) {
       Tap Start or drag a bench golfer onto a starter in the same tier.
     </p>}
     <LineupSheet {...sheet} />
-    {!picking && actions}
+    {!picking && !finished && actions}
     {picking && <SlotPicker initialSlot={{tier:firstTier}} roster={card}
       choices={slotChoices} pick={pickSlot} close={() => setPicking(false)}
       guided={{quota:limits, remove, busy, review:<>
