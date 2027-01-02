@@ -1,6 +1,6 @@
 """Exercise the league UI with disposable API fixtures."""
 import os
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -21,7 +21,7 @@ league = {
               {"id": 24, "team_name": "Fairway Crew", "commissioner": False}],
     "boards": [[{"rank": 1, "manager": 23, "total": 72.5, "played": 1},
                 {"rank": 2, "manager": 24, "total": 64, "played": 1}],
-               [{"rank": 1, "manager": 23, "total": 72.5, "played": 1, "dropped": 0}], [], []],
+               [{"rank": 1, "manager": 23, "total": 52.5, "played": 1, "dropped": 20}], [], []],
     "events": [{"id": 14, "name": "Practice Open", "season": 2099, "segment": 1,
                 "status": "final", "final": True},
                {"id": 16, "name": "Lumber Yard Invitational", "season": 2099, "segment": 1,
@@ -65,10 +65,10 @@ errors = []
 shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
-    "teams": [{"id": 23, "name": "The Rams", "total": 40, "roster": [shared_golfer]},
-              {"id": 24, "name": "Fairway Crew", "total": 28, "roster": [
+    "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
                   {**shared_golfer, "captain": True, "points": 21.25},
-                  {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False}]}]},
+                  {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False}]},
+              {"id": 23, "name": "The Rams", "rank": 1, "total": 40, "daily": [10, 20, 5, 5], "bonus": 0, "roster": [shared_golfer]}]},
     league_url + "/tournaments/16/rosters": {
         "name": "Lumber Yard Invitational", "revealed": False, "teams": []}}
 
@@ -129,10 +129,24 @@ with sync_playwright() as pw:
     page.get_by_label("Your team name").fill("The Rams")
     page.get_by_role("button", name="Create league").click()
     expect(page.get_by_role("heading", name="The Clubhouse League")).to_be_visible()
-    page.get_by_role("button", name="Segment 1").click()
-    expect(page.get_by_role("table", name="Segment 1 standings")).to_be_visible()
+    tournament_tab = page.get_by_role("tab", name="Tournament", exact=True)
+    expect(tournament_tab).to_have_attribute("aria-selected", "true")
+    tournament_board = page.get_by_role("list", name="Tournament standings")
+    expect(tournament_board.get_by_role("listitem").first).to_contain_text("The Rams")
+    expect(tournament_board.get_by_role("listitem").first).to_contain_text("40 pts")
+    expect(tournament_board.locator("li").first.locator("dd")).to_have_text(["10","20","5","5","0"])
+    tournament_tab.focus()
+    tournament_tab.press("ArrowRight")
+    segment_board = page.get_by_role("table", name="Segment 1 standings")
+    expect(segment_board).to_contain_text("52.5")
+    expect(segment_board).to_contain_text("20")
     played = page.get_by_role("columnheader", name="Played")
     assert played.evaluate("cell => cell.getBoundingClientRect().height < 48")
+    page.get_by_role("combobox", name="Segment").select_option("2")
+    expect(page.get_by_text("No finalized scores yet.")).to_be_visible()
+    page.get_by_role("tab", name="Season", exact=True).click()
+    expect(page.get_by_role("table", name="Overall standings")).to_contain_text("72.5")
+    expect(page.get_by_role("columnheader", name="Dropped")).to_have_count(0)
     page.get_by_role("link", name="Pending Club").click()
     expect(page.get_by_role("heading", name="Pending Club")).to_be_visible()
     expect(page.get_by_text("An Archived Open", exact=True)).to_be_visible()
@@ -141,7 +155,7 @@ with sync_playwright() as pw:
     fits(page)
     if os.getenv("LEAGUE_SCREENSHOT"):
         page.set_viewport_size({"width": 1280, "height": 950})
-        page.get_by_role("button", name="Overall").click()
+        page.get_by_role("tab", name="Season", exact=True).click()
         fits(page)
         page.screenshot(path=os.environ["LEAGUE_SCREENSHOT"], full_page=True)
         page.set_viewport_size({"width": 320, "height": 900})
@@ -206,7 +220,15 @@ with sync_playwright() as pw:
     expect(page.get_by_role("heading", name="League traditions and buy-in")).to_have_count(0)
     fits(page)
     page.goto(base + league_url)
-    page.get_by_role("link", name="Compare rosters", exact=True).click()
+    expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_be_visible()
+    page.get_by_role("combobox", name="Tournament").select_option("16")
+    expect(page.get_by_text("Standings and roster comparisons open after first tee.")).to_be_visible()
+    expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_have_count(0)
+    expect(tournament_board).to_have_count(0)
+    page.get_by_role("combobox", name="Tournament").select_option("14")
+    page.get_by_role("link", name="Compare with Fairway Crew").click()
+    assert dict(parse_qsl(urlparse(page.url).query)) == {"season":"2099","event":"14","opponent":"24"}
+    expect(page.get_by_role("combobox", name="Second team")).to_have_value("24")
     matchup = page.locator(".compare-table")
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_be_visible()
     names = matchup.locator('.compare-golfer > div:first-child > strong')
@@ -220,6 +242,8 @@ with sync_playwright() as pw:
     page.get_by_label("Tournament", exact=True).select_option("16")
     expect(page.get_by_text("Rosters for Lumber Yard Invitational are revealed after first tee.", exact=False)).to_be_visible()
     expect(matchup).to_have_count(0)
+    page.get_by_role("link", name="League home", exact=True).click()
+    expect(page.get_by_role("combobox", name="Tournament")).to_have_value("16")
     assert not errors, errors
     print("League, career archive, Salmon Hall of Fame, finance and rules passed at 320px")
     browser.close()

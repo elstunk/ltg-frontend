@@ -193,6 +193,11 @@ preserves the captain's published score.
 
 The signed-in homepage shows the manager's league standings, the commissioner
 announcement and the next event. Create and join leagues under My leagues.
+On the league homepage, Tournament uses the private post-tee roster results
+and shows posted round points, finish bonus and the tournament ranking.
+Compare opens the selected event and opponent. Segment shows the selected
+segment with its dropped event. Season shows overall points across all events.
+Tab and event selections are reflected in the URL.
 League home links to overall and segment standings, its tournament schedule,
 team pages and the member-restricted commissioner settings. Team golfer history
 can be filtered by season and segment and expanded to individual events.

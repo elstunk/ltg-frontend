@@ -302,7 +302,36 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .league-standings :is(th,td):not(:nth-child(2)) { white-space: nowrap; }
 .league-standings th:nth-child(2) { text-align: left; width: 100%; overflow-wrap: anywhere; }
 .league-standings tr[data-own="true"] { background: #f7e9bd; }
-.league-board-controls { gap: 5px; margin: 8px 0; }
+.league-standing-tabs {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.league-standing-tabs button {
+  min-width: 0; min-height: 44px; padding: 6px 2px; border: 0; border-bottom: 3px solid transparent;
+  border-radius: 0; color: var(--ltg-forest); background: transparent;
+}
+.league-standing-tabs button[aria-selected="true"] { border-color: var(--ltg-gold); background: var(--ltg-paper); font-weight: 800; }
+.league-standing-options { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; }
+.league-standing-options label { flex: 1 1 152px; min-width: 0; display: grid; gap: 4px; }
+.league-standing-options select { min-width: 0; min-height: 44px; padding: 6px; }
+.league-compare-action {
+  display: inline-flex; align-items: center; padding: 0 9px; min-height: 44px;
+  border: 1px solid #8ca291; border-radius: 5px; background: var(--ltg-paper); font-size: .82rem; font-weight: 700;
+}
+.league-page .league-standing-options .league-compare-action { background: var(--ltg-forest); color: var(--ltg-paper); }
+.league-tournament-board { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.league-tournament-board > li { padding: 9px; border: 1px solid var(--line); border-inline-start: 3px solid #8ca291; border-radius: 7px; background: var(--ltg-paper); }
+.league-tournament-board > li[data-own="true"] { border-inline-start-color: #977118; background: #fff2c7; }
+.league-tournament-team { display: grid; grid-template-columns: max-content minmax(0,1fr) max-content; align-items: start; gap: 8px; }
+.league-tournament-team a { font-weight: 800; overflow-wrap: anywhere; }
+.league-tournament-team div small { display: block; }
+.league-tournament-team strong { font-variant-numeric: tabular-nums; }
+.league-tournament-team > span, .league-tournament-team small { color: #435344; }
+.league-tournament-line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 5px; }
+.league-tournament-line dl { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); flex: 1 1 167px; gap: 4px; text-align: center; margin: 0; }
+.league-tournament-line dl div { border-top: 1px solid var(--line); padding: 4px 0 0; }
+.league-tournament-line dt { font-size: .7rem; color: #435344; }
+.league-tournament-line dd { margin: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .league-announcement { white-space: pre-wrap; overflow-wrap: anywhere; }
 .league-form { display: grid; gap: 10px; max-width: 32rem; margin: 0 0 14px; }
 .league-form h3 { margin: 0; }

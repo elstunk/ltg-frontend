@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
@@ -12,6 +12,13 @@ const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encode
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const points = value => value == null ? "—" : number.format(value);
 const boardNames = ["Overall", "Segment 1", "Segment 2", "Segment 3"];
+const standingsTabs = ["Tournament", "Segment", "Season"];
+
+function standingsEvent(events, requested) {
+  return events.find(event => String(event.id) === requested) ??
+    events.find(event => event.status === "live" && !event.final) ??
+    events.filter(event => event.final).at(-1) ?? events[0];
+}
 
 async function leagueApi(path, options = {}) {
   const session = localStorage.getItem("ltg_session");
@@ -162,24 +169,115 @@ function Standings({ league, board = 0, limit }) {
   </table>;
 }
 
-function LeagueOverview({ league, compact = false }) {
-  const [board, setBoard] = useState(0);
+function StandingFigures({ league, board = 0 }) {
+  const rows = league.boards[board];
+  const line = rows.find(row => row.manager === league.team_id);
+  return line && <dl className="league-figures">
+    <div><dt>Your rank</dt><dd>{line.rank}</dd></div>
+    <div><dt>Your points</dt><dd>{points(line.total)}</dd></div>
+    <div><dt>Points behind first</dt><dd>{points(rows[0].total-line.total)}</dd></div>
+  </dl>;
+}
+
+function TournamentStandings({ league, event, chooseEvent }) {
+  const base = leaguePath(league.id);
+  const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
+  const data = result.data;
+  const teams = data?.revealed ? [...data.teams].sort((a,b) =>
+    (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)) : [];
+  const ownSubmitted = teams.some(team => team.id === data.ownTeamId);
+  const comparePath = opponent => base + "/compare?" + new URLSearchParams({
+    season:league.season, event:event.id, ...(opponent == null ? {} : {opponent})
+  });
+  if (!event) return <p>No tournaments on the league schedule yet.</p>;
+  return <>
+    <div className="league-standing-options">
+      <label>Tournament<select value={event.id} onChange={e => chooseEvent(e.target.value)}>
+        {league.events.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select></label>
+      {teams.length > 1 && <Link className="league-compare-action" to={comparePath()}>Compare rosters</Link>}
+    </div>
+    {!data ? <Loading result={result} /> : !data.revealed ?
+      <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
+      !teams.length ? <p>No lineups submitted for this tournament.</p> :
+      <>
+        <p className="ltg-muted">{data.final ? "Final standings" : data.scoredRounds ?
+          `Points through round ${data.scoredRounds}` : "Waiting for the first round’s scores."}</p>
+        <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
+          {teams.map(team => {
+            const own = team.id === data.ownTeamId;
+            return <li key={team.id} data-own={own}>
+              <div className="league-tournament-team">
+                <span aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
+                <div><Link to={teamPath(league.id, team.id)}>{team.name}</Link>{own && <small>Your team</small>}</div>
+                <strong>{points(team.total)} <small>pts</small></strong>
+              </div>
+              <div className="league-tournament-line">
+                <dl>{["R1","R2","R3","R4","Bonus"].map((label,index) =>
+                  <div key={label}><dt>{label}</dt><dd>{points(index === 4 ? team.bonus : team.daily?.[index])}</dd></div>)}</dl>
+                {ownSubmitted && !own && <Link className="league-compare-action" to={comparePath(team.id)}
+                  aria-label={`Compare with ${team.name}`}>Compare</Link>}
+              </div>
+            </li>;
+          })}
+        </ol>
+      </>}
+  </>;
+}
+
+function LeagueStandingTabs({ league, params, setParams }) {
+  const tabId = useId();
+  const active = standingsTabs.find(tab => tab.toLowerCase() === params.get("standings")) ?? standingsTabs[0];
+  const event = standingsEvent(league.events,params.get("event"));
+  const requestedSegment = Number(params.get("segment"));
+  const segment = [1,2,3].includes(requestedSegment) ? requestedSegment : event?.segment ?? 1;
+  const board = active === "Season" ? 0 : segment;
+  function change(key,value) {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set(key,value);
+      return next;
+    });
+  }
+  return <>
+    <div className="league-standing-tabs" role="tablist" aria-label="Standings period">
+      {standingsTabs.map((tab,index) => <button key={tab} type="button" role="tab" id={tabId+tab}
+        aria-selected={active === tab} aria-controls={tabId+"panel"} tabIndex={active === tab ? 0 : -1}
+        onClick={() => change("standings",tab.toLowerCase())}
+        onKeyDown={e => {
+          const targets = {ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2};
+          const target = targets[e.key];
+          if (target == null) return;
+          e.preventDefault();
+          const next = e.currentTarget.parentElement.children[target];
+          next.click();
+          next.focus();
+        }}>{tab}</button>)}
+    </div>
+    <div role="tabpanel" id={tabId+"panel"} aria-labelledby={tabId+active} tabIndex={0}>
+      {active === "Tournament" ? <TournamentStandings league={league} event={event}
+        chooseEvent={value => change("event",value)} /> : <>
+        {active === "Segment" && <div className="league-standing-options">
+          <label>Segment<select value={segment} onChange={e => change("segment",e.target.value)}>
+            {[1,2,3].map(n => <option key={n} value={n}>Segment {n}</option>)}
+          </select></label>
+        </div>}
+        <StandingFigures league={league} board={board} />
+        <Standings league={league} board={board} />
+      </>}
+    </div>
+  </>;
+}
+
+function LeagueOverview({ league, compact = false, params, setParams }) {
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
-  const line = league.boards[0].find(row => row.manager === league.team_id);
   return <>
     <div className="league-overview">
       <Panel title="League standings">
-        {line && <dl className="league-figures">
-          <div><dt>Your rank</dt><dd>{line.rank}</dd></div>
-          <div><dt>Your points</dt><dd>{points(line.total)}</dd></div>
-          <div><dt>Points behind first</dt><dd>{points(league.boards[0][0].total - line.total)}</dd></div>
-        </dl>}
-        {!compact && league.events.length > 0 && <div className="ltg-actions league-board-controls" aria-label="Standings period">
-          {boardNames.map((name,i) => <button key={name} aria-pressed={board === i} onClick={() => setBoard(i)}>{name}</button>)}
-        </div>}
-        <Standings league={league} board={board} limit={compact ? 5 : undefined} />
-        {compact && <p><Link to={leaguePath(league.id)}>Open league standings</Link></p>}
+        {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} />
+          <p><Link to={leaguePath(league.id)}>Open league standings</Link></p></> :
+          <LeagueStandingTabs league={league} params={params} setParams={setParams} />}
       </Panel>
       <div className="league-side">
         <Panel title="Commissioner’s board"><p className="league-announcement">{league.announcement || "No announcement yet."}</p></Panel>
@@ -192,6 +290,10 @@ function LeagueOverview({ league, compact = false }) {
             </Link>
           </> : <p>No upcoming league event is ready.</p>}
         </Panel>
+        {!compact && league.has_practice && <Panel title="Practice replay">
+          <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
+          <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
+        </Panel>}
       </div>
     </div>
   </>;
@@ -217,27 +319,24 @@ export function LeagueSpotlight() {
 
 export function LeagueHome() {
   const { leagueId } = useParams();
-  const [season, setSeason] = useState("");
+  const [params,setParams] = useSearchParams();
+  const season = params.get("season");
   const base = leaguePath(leagueId);
   const result = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = result.data;
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
-    <Link to={base + "/compare" + (season ? "?season=" + season : "")}>Compare rosters</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
     {!league ? <Loading result={result} /> : <>
-      {league.has_practice && <Panel title="Practice replay">
-        <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
-        <Link className="practice-link" to={base + "/practice"}>Play the practice tournament</Link>
-      </Panel>}
-      {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e => setSeason(e.target.value)}>
+      {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e =>
+        setParams({season:e.target.value, ...(params.has("standings") ? {standings:params.get("standings")} : {})})}>
         {league.seasons.map(year => <option key={year}>{year}</option>)}
       </select></label>}
-      <LeagueOverview key={league.season} league={league} />
+      <LeagueOverview key={league.season} league={league} params={params} setParams={setParams} />
       <div className="league-overview league-secondary">
         <Panel title="League schedule">
           {league.events.length ? <ul className="league-list">{league.events.map(event => <li key={event.id}>
@@ -297,19 +396,18 @@ export function LeaguePractice() {
 export function LeagueCompare() {
   const { leagueId } = useParams();
   const [params,setParams] = useSearchParams();
-  const [opponentId,setOpponentId] = useState("");
   const base = leaguePath(leagueId);
   const season = params.get("season");
   const leagueResult = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = leagueResult.data;
   const requested = params.get("event");
-  const event = league?.events.find(row => String(row.id) === requested) ??
-    league?.events.find(row => row.startsAt && Date.parse(row.startsAt) <= Date.now() && !row.final) ??
-    league?.events.filter(row => row.final).at(-1) ?? league?.events[0];
+  const event = league && standingsEvent(league.events,requested);
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
   const data = result.data;
 
-  return <Frame title="Compare rosters" navigation={<Link to={base}>League home</Link>}>
+  const homeParams = new URLSearchParams({standings:"tournament",
+    ...(season ? {season} : {}), ...(event ? {event:event.id} : {})});
+  return <Frame title="Compare rosters" navigation={<Link to={base + "?" + homeParams}>League home</Link>}>
     {!league ? <Loading result={leagueResult} /> : <>
       <div className="compare-controls">
         {league.seasons.length > 1 && <label>Season<select aria-label="Season" value={league.season} onChange={e => setParams({season:e.target.value})}>
@@ -325,7 +423,8 @@ export function LeagueCompare() {
         !data ? <Loading result={result} /> : !data.revealed ?
           <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
-            opponentId={opponentId} setOpponentId={setOpponentId}
+            opponentId={params.get("opponent") ?? ""} setOpponentId={opponent =>
+              setParams({event:event.id, ...(season ? {season} : {}), opponent}, {replace:true})}
             note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +
               (data.final ? " · Final points" : data.scoredRounds ? ` · Points through round ${data.scoredRounds}` : " · No points posted yet")} />}
     </>}
