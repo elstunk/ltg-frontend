@@ -160,6 +160,12 @@ try:
                 cut_check = page.get_by_role('region',name='Friday Cut Check')
                 expect(cut_check.locator('time')).to_have_count(1)
                 expect(button('Swap in fixture5')).to_have_count(0)
+                tee_sheet = page.locator('.my-tee-sheet')
+                tee_sheet.locator('summary').click()
+                expect(tee_sheet.get_by_role('list',name='Starter tee times')).to_contain_text('fixture0')
+                bench_swaps = tee_sheet.get_by_role('list',name='Bench swap deadlines')
+                expect(bench_swaps).to_contain_text('fixture6')
+                expect(bench_swaps).not_to_contain_text('fixture5')
                 expect(row('fixture6')).to_have_attribute('data-role','Bench')
                 button('Swap in fixture6').click()
                 expect(cut_check).to_contain_text('Swap in draft')
@@ -205,6 +211,10 @@ try:
 
         page.goto(league_scores)
         expect(league_board).to_contain_text('67.5')
+        page.get_by_role('combobox',name='Event').select_option('2')
+        drop = page.get_by_role('region',name='Beat the Drop')
+        expect(drop).to_contain_text('+67.5 pts added to your segment')
+        expect(drop).to_contain_text('This event became your low')
         for tab, total in [('Segment','67.5'),('Season','92.5')]:
             page.get_by_role('tab',name=tab,exact=True).click()
             panel = page.get_by_role('tabpanel',name=tab,exact=True)

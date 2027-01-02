@@ -97,14 +97,18 @@ shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starte
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
     "scoresUpdatedAt": "2027-01-02T16:00:00Z",
+    "corrections": [{"id": "1", "at": "2027-01-02T16:00:00Z",
+                     "changes": [{"id": "sample-1", "name": "Shared Golfer", "round": 1, "before": 65, "after": 64}],
+                     "scores": [{"id": 23, "points": 2.5, "oldRank": 2, "newRank": 1, "captainPoints": 2.5}]}],
     "bench": [{"round": 1, "verified": True, "best": {"incoming": "Bench A", "outgoing": "Shared Golfer",
         "gain": 2.5, "brought": 20, "replaced": 17.5, "costsStart": True, "remaining": 0}}],
     "chalk": {"total": 38, "bonus": 0, "captain": "Shared Golfer",
         "rounds": [{"round": 1, "total": 10, "golfers": [{**shared_golfer, "votes": 2}]}]},
     "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
-                  {**shared_golfer, "captain": True, "points": 21.25},
+                  {**shared_golfer, "captain": True, "points": 21.25, "daily":[8,12,6,2]},
                   {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False, "points": 11}]},
-              {"id": 23, "name": "The Rams", "rank": 1, "total": 40, "daily": [10, 20, 5, 5], "bonus": 0, "roster": [shared_golfer]}]},
+              {"id": 23, "name": "The Rams", "rank": 1, "total": 40, "daily": [10, 20, 5, 5], "bonus": 0,
+               "roster": [{**shared_golfer, "daily":[10,20,5,5]}]}]},
     league_url + "/tournaments/16/rosters": {
         "name": "Lumber Yard Invitational", "revealed": False, "teams": []}}
 
@@ -238,6 +242,10 @@ with sync_playwright() as pw:
     your_card = page.get_by_role("region", name="Your tournament card")
     expect(your_card).to_contain_text("The Rams")
     expect(your_card).to_contain_text("12 pts ahead of Fairway Crew")
+    correction = page.get_by_role("region",name="Score Corrections")
+    expect(correction).to_contain_text("65 → 64")
+    expect(correction).to_contain_text("Rank 2 → 1")
+    expect(correction).to_contain_text("+2.5 pts")
     expect(your_card.get_by_role("link",name="View matchup")).to_have_attribute("href", re.compile(r"opponent=24"))
     enlarged_text = page.add_style_tag(content=":root { font-size: 200%; }")
     assert your_card.evaluate("card => card.scrollWidth <= card.clientWidth")
@@ -469,6 +477,7 @@ with sync_playwright() as pw:
     expect(matchup).to_have_count(0)
     page.get_by_role("link", name="League home", exact=True).click()
     expect(page.get_by_role("combobox", name="Event")).to_have_value("16")
+    expect(page.get_by_role("region", name="Beat the Drop")).to_contain_text("Beat 20 pts")
     page.get_by_role("region", name="Next tournament").get_by_role("link", name="Research tournament").click()
     expect(page.get_by_role("heading", name="Tournament research")).to_be_visible()
     page.get_by_role("link", name="League scores", exact=True).click()
@@ -487,6 +496,12 @@ with sync_playwright() as pw:
     expect(chase).to_contain_text("12 pts ahead of Fairway Crew")
     expect(chase).to_contain_text("1/1 shared Round 4 starters")
     expect(chase.locator(".chase-round-swing")).to_contain_text("1 pt lost")
+    turning_point = page.get_by_role("region",name="The Yard’s Turning Point")
+    expect(turning_point).to_contain_text("Fairway Crew gained 1 pt on leader The Rams in Round 3")
+    turning_point.get_by_text("Golfers behind the swing").click()
+    expect(turning_point).to_contain_text("Shared Golfer (+1 pt)")
+    expect(turning_point.get_by_role("link",name="Compare the Round 3 rosters")).to_have_attribute("href",
+        re.compile(r"opponent=23&first=24&round=3"))
     page.locator(".tournament-checkin summary").first.click()
     page.get_by_label("Rival to follow").select_option("24")
     expect(page.get_by_role("region", name="Tournament check-in")).to_contain_text("12 pts ahead")

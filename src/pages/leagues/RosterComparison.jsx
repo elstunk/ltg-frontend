@@ -74,10 +74,11 @@ function GolferSlot({ golfer, role, shared }) {
   </div>;
 }
 
-export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos, rivalry }) {
-  const [leftId,setLeftId] = useState("");
+export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos, rivalry,
+  firstTeam = "", roundFocus }) {
+  const [leftId,setLeftId] = useState(firstTeam);
   const [filter,setFilter] = useState("all");
-  const [scoreFocus,setScoreFocus] = useState("total");
+  const [scoreFocus,setScoreFocus] = useState([1,2,3,4].includes(roundFocus) ? roundFocus-1 : "total");
   if (teams.length < 2) return <section className="league-panel">
     <h2>Compare rosters</h2><div className="league-panel-body"><p>Two submitted rosters are needed to compare.</p></div>
   </section>;

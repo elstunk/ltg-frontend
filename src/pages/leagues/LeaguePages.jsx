@@ -4,6 +4,8 @@ import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings, SalmonWatch } from "./LeagueArchive.jsx";
 import FridayCutCheck from "../lineup/FridayCutCheck.jsx";
+import MyTeeSheet from "../lineup/MyTeeSheet.jsx";
+import { BeatTheDrop, ScoreCorrections, TurningPoint } from "./WeekendUpdates.jsx";
 import SundayChase from "./SundayChase.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
@@ -198,8 +200,9 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
   },[active]);
   const teams = data?.revealed ? [...data.teams].sort((a,b) =>
     (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)) : [];
-  const comparePath = opponent => base + "/compare?" + new URLSearchParams({
-    season:league.season, event:event.id, ...(opponent == null ? {} : {opponent})
+  const comparePath = (opponent, first, round) => base + "/compare?" + new URLSearchParams({
+    season:league.season, event:event.id, ...(opponent == null ? {} : {opponent}),
+    ...(first == null ? {} : {first}), ...(round ? {round} : {})
   });
   if (!event) return <p>No tournaments on the league schedule yet.</p>;
   return <>
@@ -216,6 +219,10 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
     </div>
     {!data ? <Loading result={result} /> : <>
       <div className="tournament-scores" hidden={active!=="scores"}>
+        <BeatTheDrop league={league} event={event} data={data} />
+        <ScoreCorrections data={data} />
+        {data.final && <button className="ltg-compact score-correction-refresh" type="button"
+          onClick={result.refresh}>Check for score corrections</button>}
         {!data.revealed ?
           <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           !teams.length ? <p>No lineups submitted for this tournament.</p> :
@@ -265,6 +272,7 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
       </div>}
     </section>}
     <SundayChase data={data} teams={teams} own={own} comparePath={comparePath} />
+    <TurningPoint data={data} compare={comparePath} />
     <TournamentPulse data={data} comparePath={comparePath}
       scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
     <div className="league-standing-options scorecard-tools">
@@ -430,8 +438,8 @@ function LeagueOverview({ league, params, setParams }) {
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
   const live = next?.status === "live";
-  const cutResult = useLeagueData(live && next.startsAt ? "/team/"+next.id+"/cut-check" : null);
-  useTournamentPolling(Boolean(live && next.startsAt),cutResult.refresh);
+  const checkIn = useLeagueData(next?.startsAt ? "/team/"+next.id+"/cut-check" : null);
+  useTournamentPolling(Boolean(next?.startsAt),checkIn.refresh);
   const latest = league.events.filter(event => event.final).at(-1);
   const featured = next ?? latest;
   const eventView = key => "?" + new URLSearchParams({
@@ -462,7 +470,8 @@ function LeagueOverview({ league, params, setParams }) {
         </>}
       </div>
     </section>}
-    {live && <FridayCutCheck report={cutResult.data?.cutCheck} now={Date.now()}
+    {next && <MyTeeSheet sheet={checkIn.data?.teeSheet} now={Date.now()} lineupPath={`/lineup/${next.id}`} lineupState={lineupState} />}
+    {live && <FridayCutCheck report={checkIn.data?.cutCheck} now={Date.now()}
       lineupPath={`/lineup/${next.id}#friday-cut-check`} lineupState={lineupState} />}
     {!featured && league.has_practice && <section className="league-week" aria-label="Practice replay">
       <div className="league-week-title">
@@ -705,10 +714,16 @@ export function LeagueCompare() {
           <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
             logos={badges?.logos}
+            firstTeam={params.get("first") ?? ""} roundFocus={Number(params.get("round"))}
             rivalry={(left,right) => <LeagueRivalry key={left.id + "-" + right.id}
               leftPath={teamPath(leagueId,left.id)} rightPath={teamPath(leagueId,right.id)} />}
             opponentId={params.get("opponent") ?? ""} setOpponentId={opponent =>
-              setParams({event:event.id, ...(season ? {season} : {}), opponent}, {replace:true})}
+              setParams(current => {
+                const next = new URLSearchParams(current);
+                next.set("event",event.id);
+                next.set("opponent",opponent);
+                return next;
+              }, {replace:true})}
             note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +
               (data.final ? " · Final points" : data.scoredRounds ? ` · Points through round ${data.scoredRounds}` : " · No points posted yet")} />}
     </>}

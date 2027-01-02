@@ -5,6 +5,7 @@ import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 import { SlotPicker } from "./TeamScorecard.jsx";
 import LineupSheet from "./LineupSheet.jsx";
 import FridayCutCheck from "./FridayCutCheck.jsx";
+import MyTeeSheet from "./MyTeeSheet.jsx";
 import PageHeader, { TournamentNav } from "../PageHeader.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
@@ -279,6 +280,8 @@ function Roster({ id, data }) {
       }
       setTeam({ ...team, version: result.version, roster, starters, captain,
         cutProtection:result.cutProtection,cutPriority:result.cutPriority,
+        teeSheet:Object.hasOwn(result,"teeSheet") ? result.teeSheet : team.teeSheet,
+        cutCheck:Object.hasOwn(result,"cutCheck") ? result.cutCheck : team.cutCheck,
         otherStarts: result.otherStarts || team.otherStarts, thisEvent: result.thisEvent || team.thisEvent });
       setPicking(false);
       setMessage("Lineup saved.");
@@ -369,6 +372,7 @@ function Roster({ id, data }) {
       Lineup or golfer status changed. Refresh before saving.
       <button onClick={() => location.reload()}>Refresh lineup</button>
     </div>}
+    {!finished && <MyTeeSheet sheet={golferStatus?.teeSheet} now={now} />}
     <FridayCutCheck report={report} now={now} savedStarters={golferStatus?.starters}
       draftStarters={fieldUpdate ? undefined : starters} canSwap={cutSwap}
       onSwap={(incomingId,outgoingId) => {
