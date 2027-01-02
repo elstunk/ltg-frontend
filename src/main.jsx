@@ -21,6 +21,9 @@ import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
 import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
 
+import { LeagueCreator, LeagueHome, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
+  from "./pages/leagues/LeaguePages.jsx";
+
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
  * ---------------------------------------------------- */
@@ -115,10 +118,13 @@ function HomePage() {
         <nav aria-label="The Lumber Yard">
           {signedIn ? <button onClick={logout}>Sign out</button>
             : <Link to="/auth/login">Sign in</Link>}
+          <Link to="/leagues">My leagues</Link>
           <Link to="/season">Season standings</Link>
         </nav>
       </header>
 
+      {signedIn && <LeagueSpotlight />}
+      <div className="league-lobby-heading"><h2>Tournament research</h2><Link to="/leagues/new">Create league</Link></div>
       {loading && <p role="status">Loading tournaments…</p>}
       {loadError && <div role="alert" style={styles.error}>{loadError} <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}
       {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
@@ -301,6 +307,11 @@ function TournamentRoute({ Page }) {
 
 const router = createBrowserRouter([
   { path: "/season", element: <Season /> },
+  { path: "/leagues", element: <LeaguesPage /> },
+  { path: "/leagues/new", element: <LeagueCreator /> },
+  { path: "/leagues/:leagueId", element: <LeagueHome /> },
+  { path: "/leagues/:leagueId/settings", element: <LeagueSettings /> },
+  { path: "/leagues/:leagueId/teams/:teamId", element: <LeagueTeam /> },
   { path: "/", element: <HomePage /> },
   { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
   { path: "/research", element: <Navigate to="/" replace /> },

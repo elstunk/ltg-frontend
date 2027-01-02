@@ -28,6 +28,7 @@ def respond(route):
                    "thisEvent": ["two"], "roster": [], "starters": [], "version": 0, "revision": 1,
                    "round": 1, "teamId": 9, "locked": [], "rosterLocked": False},
         "me": {"ok": True},
+        "leagues": {"leagues": [], "invitations": []},
         "tournaments": [],
         "tournament/7/research": field,
         "leaderboard/7": {"leaderboard": [{"entry_id": 3, "user": {"email": "private@example.invalid"}}]},

@@ -1,0 +1,401 @@
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { API_BASE } from "../../lib/tournaments.js";
+
+const leaguePath = id => "/leagues/" + encodeURIComponent(id);
+const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const points = value => value == null ? "—" : number.format(value);
+const boardNames = ["Overall", "Segment 1", "Segment 2", "Segment 3"];
+
+async function leagueApi(path, options = {}) {
+  const session = localStorage.getItem("ltg_session");
+  const { method = "GET", body, signal } = options;
+  const headers = session ? { Authorization: "Bearer " + session } : {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(API_BASE + "/api" + path, { method, headers, signal,
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const value = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(res.status >= 500 ? "League service is temporarily unavailable." :
+      value.error || "Unable to load this league.");
+    error.status = res.status;
+    throw error;
+  }
+  return value;
+}
+
+function useLeagueData(path) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    leagueApi(path, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setResult({ path, attempt, data });
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({ path, attempt, error });
+    });
+    return () => controller.abort();
+  }, [path, attempt]);
+  return { ...(result?.path === path && (result.attempt === attempt || result.data) ? result : {}),
+    refresh: () => setAttempt(i => i + 1) };
+}
+
+function Frame({ title, children, navigation }) {
+  return <main className="ltg-page league-page">
+    <header className="ltg-banner league-masthead">
+      <Link to="/">The Lumber Yard</Link>
+      <h1>{title}</h1>
+      <nav aria-label="League navigation"><Link to="/leagues">My leagues</Link>{navigation}</nav>
+    </header>
+    {children}
+  </main>;
+}
+
+function Panel({ title, children, id }) {
+  return <section className="league-panel" id={id}>
+    <h2>{title}</h2>
+    <div className="league-panel-body">{children}</div>
+  </section>;
+}
+
+function Loading({ result }) {
+  if (result.error?.status === 401) return <p><Link to="/auth/login">Sign in</Link> to see your leagues.</p>;
+  if (result.error) return <p role="alert">{result.error.message} <button type="button" onClick={result.refresh}>Try again</button></p>;
+  return <p role="status">Loading league…</p>;
+}
+
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  async function run(job, confirm) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await job();
+      if (confirm) setMessage({ text: confirm });
+      return result;
+    } catch (error) {
+      setMessage({ text: error.message, error: true });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, run, notice: message && <p role={message.error ? "alert" : "status"}>{message.text}</p> };
+}
+
+function JoinForm({ invite, refresh }) {
+  const action = useAction();
+  function submit(e) {
+    e.preventDefault();
+    const body = { teamName: new FormData(e.currentTarget).get("teamName") };
+    action.run(() => leagueApi(leaguePath(invite.id) + "/join", { method:"POST", body }))
+      .then(result => { if (result) refresh(); });
+  }
+  return <form className="league-form" onSubmit={submit}>
+    <h3>{invite.name}</h3>
+    <label>Your team name<input name="teamName" maxLength={50} required /></label>
+    <button disabled={action.busy}>Accept invitation</button>
+    {action.notice}
+  </form>;
+}
+
+export function LeaguesPage() {
+  const result = useLeagueData("/leagues");
+  return <Frame title="My leagues" navigation={<Link to="/leagues/new">Create league</Link>}>
+    {!result.data ? <Loading result={result} /> : <>
+      <Panel title="Your leagues">
+        {result.data.leagues.length ? <ul className="league-list">{result.data.leagues.map(league => <li key={league.id}>
+          <Link to={leaguePath(league.id)}>{league.name}</Link>
+          <Link to={teamPath(league.id, league.team_id)}>{league.team_name}</Link>
+        </li>)}</ul> : <p>You haven’t joined a league yet. <Link to="/leagues/new">Create a private league</Link>.</p>}
+      </Panel>
+      {result.data.invitations.length > 0 && <Panel title="Invitations">
+        {result.data.invitations.map(invite => <JoinForm key={invite.id} invite={invite} refresh={result.refresh} />)}
+      </Panel>}
+    </>}
+  </Frame>;
+}
+
+export function LeagueCreator() {
+  const action = useAction();
+  const navigate = useNavigate();
+  function submit(e) {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    action.run(() => leagueApi("/leagues", { method:"POST", body })).then(league => {
+      if (league) navigate(leaguePath(league.id));
+    });
+  }
+  return <Frame title="Create a league">
+    <Panel title="Name your league and team">
+      <p>Your league is private. Invite managers and set its tournament schedule from commissioner settings.</p>
+      <form className="league-form" onSubmit={submit}>
+        <label>League name<input name="name" maxLength={60} required /></label>
+        <label>Your team name<input name="teamName" maxLength={50} required /></label>
+        <button className="league-primary" disabled={action.busy}>Create league</button>
+        {action.notice}
+      </form>
+    </Panel>
+  </Frame>;
+}
+
+function Standings({ league, board = 0, limit }) {
+  const names = new Map(league.teams.map(team => [team.id, team.team_name]));
+  const rows = league.boards[board];
+  if (!rows.length) return <p>No finalized scores yet.</p>;
+  return <table className="league-standings">
+    <caption className="ltg-visually-hidden">{boardNames[board]} standings</caption>
+    <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Played</th>
+      {board > 0 && <th scope="col">Dropped</th>}<th scope="col">Points</th></tr></thead>
+    <tbody>{rows.slice(0, limit).map(row => <tr key={row.manager} data-own={row.manager === league.team_id}>
+      <td>{row.rank}</td><th scope="row"><Link to={teamPath(league.id, row.manager)}>{names.get(row.manager)}</Link></th>
+      <td>{row.played}</td>{board > 0 && <td>{points(row.dropped)}</td>}<td>{points(row.total)}</td>
+    </tr>)}</tbody>
+  </table>;
+}
+
+function LeagueOverview({ league, compact = false }) {
+  const [board, setBoard] = useState(0);
+  const next = league.events.find(event => !event.final && event.status === "live") ||
+    league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
+  const line = league.boards[0].find(row => row.manager === league.team_id);
+  return <>
+    <div className="league-overview">
+      <Panel title="League standings">
+        {line && <dl className="league-figures">
+          <div><dt>Your rank</dt><dd>{line.rank}</dd></div>
+          <div><dt>Your points</dt><dd>{points(line.total)}</dd></div>
+          <div><dt>Points behind first</dt><dd>{points(league.boards[0][0].total - line.total)}</dd></div>
+        </dl>}
+        {!compact && league.events.length > 0 && <div className="ltg-actions league-board-controls" aria-label="Standings period">
+          {boardNames.map((name,i) => <button key={name} aria-pressed={board === i} onClick={() => setBoard(i)}>{name}</button>)}
+        </div>}
+        <Standings league={league} board={board} limit={compact ? 5 : undefined} />
+        {compact && <p><Link to={leaguePath(league.id)}>Open league standings</Link></p>}
+      </Panel>
+      <div className="league-side">
+        <Panel title="Commissioner’s board"><p className="league-announcement">{league.announcement || "No announcement yet."}</p></Panel>
+        <Panel title={next?.status === "live" ? "On the course" : "Next tournament"}>
+          {next ? <><h3>{next.name}</h3>
+            <p>{next.startsAt ? new Date(next.startsAt).toLocaleString(undefined, { dateStyle:"medium", timeStyle:"short" })
+              : "Tee times pending"}</p>
+            <Link to={next.startsAt ? "/lineup/" + next.id : "/research/" + next.id}>
+              {next.startsAt ? "Build or edit lineup" : "Research tournament"}
+            </Link>
+          </> : <p>No upcoming league event is ready.</p>}
+        </Panel>
+      </div>
+    </div>
+  </>;
+}
+
+export function LeagueSpotlight() {
+  const index = useLeagueData("/leagues");
+  const [choice, setChoice] = useState("");
+  const leagues = index.data?.leagues || [];
+  const selected = leagues.find(league => String(league.id) === choice) ?? leagues[0];
+  const featured = useLeagueData(selected ? leaguePath(selected.id) : null);
+  if (!index.data || !leagues.length) return null;
+  return <section className="league-spotlight" aria-label="Your league at a glance">
+    <div className="league-spotlight-head">
+      <h2><Link to={leaguePath(selected.id)}>{selected.name}</Link></h2>
+      {leagues.length > 1 && <select aria-label="Select league" value={selected.id} onChange={e => setChoice(e.target.value)}>
+        {leagues.map(l => <option value={l.id} key={l.id}>{l.name}</option>)}
+      </select>}
+    </div>
+    {featured.data ? <LeagueOverview league={featured.data} compact /> : <Loading result={featured} />}
+  </section>;
+}
+
+export function LeagueHome() {
+  const { leagueId } = useParams();
+  const [season, setSeason] = useState("");
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
+  const league = result.data;
+  return <Frame title={league?.name || "League"} navigation={league && <>
+    <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
+    {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
+  </>}>
+    {!league ? <Loading result={result} /> : <>
+      {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e => setSeason(e.target.value)}>
+        {league.seasons.map(year => <option key={year}>{year}</option>)}
+      </select></label>}
+      <LeagueOverview key={league.season} league={league} />
+      <div className="league-overview league-secondary">
+        <Panel title="League schedule">
+          {league.events.length ? <ul className="league-list">{league.events.map(event => <li key={event.id}>
+            <Link to={(event.final ? "/leaderboard/" : "/research/") + event.id}>{event.name}</Link>
+            <small>Segment {event.segment}{event.final ? " · Final" : ""}</small>
+          </li>)}</ul> : <p>Your commissioner can add tournaments once they’re available.</p>}
+        </Panel>
+        <Panel title="Teams">
+          <ul className="league-list">{league.teams.map(team => <li key={team.id}>
+            <Link to={teamPath(league.id, team.id)}>{team.team_name}</Link>
+            {team.commissioner && <small>Commissioner</small>}
+          </li>)}</ul>
+        </Panel>
+      </div>
+    </>}
+  </Frame>;
+}
+
+function SettingsForm({ data, base, refresh }) {
+  const action = useAction();
+  function submit(e) {
+    e.preventDefault();
+    const fields = new FormData(e.currentTarget);
+    const body = { name: fields.get("name"), announcement: fields.get("announcement"),
+      invitations_open: fields.has("invitations_open") };
+    action.run(() => leagueApi(base + "/settings", { method:"PATCH", body }), "Settings saved.");
+  }
+  function invite(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    action.run(() => leagueApi(base + "/invitations", { method:"POST",
+      body:{email:new FormData(form).get("email")} })).then(result => {
+      if (result) { form.reset(); refresh(); }
+    });
+  }
+  function update(path, options) {
+    action.run(() => leagueApi(path, options)).then(result => { if (result) refresh(); });
+  }
+  return <>
+    {action.notice}
+    <Panel title="League details">
+      <form className="league-form" onSubmit={submit}>
+        <label>League name<input name="name" defaultValue={data.name} maxLength={60} required /></label>
+        <label>Announcement<textarea name="announcement" defaultValue={data.announcement} maxLength={500} rows={4} /></label>
+        <label className="league-check"><input type="checkbox" name="invitations_open" defaultChecked={data.invitations_open} /> Allow managers to accept invitations</label>
+        <button className="league-primary" disabled={action.busy}>Save settings</button>
+      </form>
+    </Panel>
+    <Panel title="Invitations">
+      <p>Invited managers can accept from My Leagues when they sign in. Share the site link with them privately.</p>
+      <form className="league-form" onSubmit={invite}>
+        <label>Manager email<input type="email" name="email" required /></label>
+        <button disabled={action.busy}>Add invitation</button>
+      </form>
+      {data.invitations.length > 0 && <ul className="league-list">{data.invitations.map(invite => <li key={invite.id}>
+        <span>{invite.email}</span>
+        <button disabled={action.busy} onClick={() => update(base + "/invitations/" + invite.id, {method:"DELETE"})}>Revoke</button>
+      </li>)}</ul>}
+    </Panel>
+    <Panel title="League tournaments">
+      <p>Choose from available tournaments. Each selection locks at first tee.</p>
+      {!data.events.length ? <p>No tournaments are available to select yet.</p> : <ul className="league-list">{data.events.map(event => <li key={event.id}>
+        <div>{event.name}<small>{event.season} · Segment {event.segment}</small></div>
+        <button aria-pressed={event.selected} disabled={action.busy || !event.editable}
+          aria-label={(event.selected ? "Remove " : "Add ") + event.name}
+          onClick={() => update(base + "/tournaments/" + event.id, {method:"PATCH",body:{enabled:!event.selected}})}>
+          {event.editable ? (event.selected ? "Included" : "Add") : "Locked"}
+        </button>
+      </li>)}</ul>}
+    </Panel>
+  </>;
+}
+
+export function LeagueSettings() {
+  const { leagueId } = useParams();
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base + "/settings");
+  return <Frame title="Commissioner settings" navigation={<Link to={base}>League home</Link>}>
+    {!result.data ? <Loading result={result} /> : <SettingsForm data={result.data} base={base} refresh={result.refresh} />}
+  </Frame>;
+}
+
+function golferTotals(entries) {
+  const history = new Map();
+  for (const entry of entries) {
+    const names = new Map(entry.roster.map(golfer => [golfer.id, golfer.name]));
+    for (const result of entry.golferResults) {
+      if (!history.has(result.id)) history.set(result.id, {
+        id:result.id, name:names.get(result.id), rostered:0, started:0, captain:0, points:0, extra:0, events:[]
+      });
+      const golfer = history.get(result.id);
+      golfer.rostered++;
+      golfer.started += Number(result.started);
+      golfer.captain += Number(result.captain);
+      golfer.points += result.points;
+      golfer.extra += result.captainExtra;
+      golfer.events.push({ ...result, eventId:entry.id, name:entry.name });
+    }
+  }
+  return [...history.values()].sort((a,b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+function GolferHistory({ entries }) {
+  const golfers = golferTotals(entries);
+  return <Panel title="Golfer history">
+    <p className="ltg-muted">Finalized tournaments in this league. Points include any captain boost.</p>
+    {!golfers.length ? <p>Golfer totals appear after your first finalized event.</p> :
+      <div className="golfer-history">{golfers.map(golfer => <details key={golfer.id}>
+        <summary><strong>{golfer.name}</strong><span>{points(golfer.points)} pts</span></summary>
+        <dl className="league-figures golfer-figures">
+          <div><dt>Rostered</dt><dd>{golfer.rostered}</dd></div>
+          <div><dt>Started</dt><dd>{golfer.started}</dd></div>
+          <div><dt>Captain</dt><dd>{golfer.captain}</dd></div>
+          <div><dt>Captain extra</dt><dd>{points(golfer.extra)}</dd></div>
+        </dl>
+        <ul className="league-list">{golfer.events.map(event => <li key={event.eventId}>
+          <div><Link to={"/leaderboard/" + event.eventId}>{event.name}</Link>
+            <small>{event.started ? "Started" : "Bench"}{event.captain ? " · Captain" : ""}
+              {" · "}{points(event.roundPoints)} round points · {points(event.finishBonus)} finish bonus</small>
+          </div>
+          <strong>{points(event.points)}</strong>
+        </li>)}</ul>
+      </details>)}</div>}
+  </Panel>;
+}
+
+function TeamDetail({ team, path, refresh }) {
+  const [year, setYear] = useState("");
+  const [segment, setSegment] = useState("");
+  const action = useAction();
+  const seasons = [...new Set(team.entries.map(entry => entry.season))];
+  const entries = team.entries.filter(entry =>
+    (!year || String(entry.season) === year) && (!segment || String(entry.segment) === segment));
+  function rename(e) {
+    e.preventDefault();
+    const body = {name:new FormData(e.currentTarget).get("name")};
+    action.run(() => leagueApi(path, {method:"PATCH",body})).then(result => { if (result) refresh(); });
+  }
+  return <>
+    {team.own && <form className="league-form league-rename" onSubmit={rename}>
+      <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
+      <button disabled={action.busy}>Rename team</button>{action.notice}
+    </form>}
+    {seasons.length > 1 && <label className="league-season">Season <select value={year} onChange={e => setYear(e.target.value)}>
+      <option value="">All seasons</option>{seasons.map(season => <option key={season}>{season}</option>)}
+    </select></label>}
+    {team.entries.length > 0 && <label className="league-season">Segment <select aria-label="Segment" value={segment} onChange={e => setSegment(e.target.value)}>
+      <option value="">All segments</option>
+      {boardNames.slice(1).map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+    </select></label>}
+    <GolferHistory entries={entries} />
+    <Panel title="Tournament history">
+      {entries.length ? <div className="golfer-history">{entries.map(entry => <details key={entry.id}>
+        <summary><strong>{entry.name}</strong><span>{entry.final ? points(entry.points) + " pts" : "Pending"}</span></summary>
+        <p>Segment {entry.segment}{entry.captain ? " · Captain: " + entry.captain : ""}</p>
+        <ul className="league-list">{entry.roster.map(golfer => <li key={golfer.id}>
+          <span>{golfer.name}</span><span>Tier {golfer.tier}</span>
+        </li>)}</ul>
+        <p><Link to={(entry.final ? "/leaderboard/" : team.own ? "/lineup/" : "/research/") + entry.id}>
+          {entry.final ? "Tournament leaderboard" : team.own ? "View my lineup" : "Tournament research"}
+        </Link></p>
+      </details>)}</div> : <p>{team.own ? "No saved lineups in your league’s events yet." : "Other teams’ picks appear after first tee."}</p>}
+    </Panel>
+  </>;
+}
+
+export function LeagueTeam() {
+  const { leagueId, teamId } = useParams();
+  const path = teamPath(leagueId, teamId);
+  const result = useLeagueData(path);
+  return <Frame title={result.data?.name || "Team"} navigation={<Link to={leaguePath(leagueId)}>League home</Link>}>
+    {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} path={path} refresh={result.refresh} />}
+  </Frame>;
+}

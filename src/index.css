@@ -184,3 +184,52 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .lineup-alert-golfer + .lineup-alert-golfer { margin-top: 10px; }
 .lineup-alert p { margin: 4px 0; }
 .lineup-alert button { margin-top: 6px; }
+
+/* The Lumber Yard's league scorecards */
+.league-page .ltg-banner { margin-bottom: 16px; }
+.league-overview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.league-panel { border: 1px solid #d8ccb1; border-radius: 10px; background: var(--ltg-cream); margin-bottom: 16px; overflow: hidden; }
+.league-panel > h2 { background: var(--ltg-forest); color: var(--ltg-cream); margin: 0; padding: 11px 15px; font: bold 1.2rem Georgia, serif; }
+.league-panel-body { padding: 12px 15px; }
+.league-panel-body > :first-child { margin-top: 0; }
+.league-panel-body > :last-child { margin-bottom: 0; }
+.league-spotlight-head, .league-lobby-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.league-spotlight-head h2, .league-lobby-heading h2 { font-family: Georgia, serif; margin: 12px 0; }
+.league-list { list-style: none; padding: 0; margin: 8px 0; }
+.league-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 9px 0; border-bottom: 1px solid #d8ccb1; overflow-wrap: anywhere; }
+.league-list li:last-child { border-bottom: 0; }
+.league-list small { display: block; color: #51604d; }
+.league-list a, .league-page a:not(.ltg-banner a), .league-spotlight a { color: #204732; text-underline-offset: 3px; }
+.league-figures { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 8px; margin: 0 0 14px; }
+.league-figures div { border: 1px solid #d8ccb1; border-radius: 6px; background: var(--ltg-paper); padding: 8px; min-width: 0; }
+.league-figures dt { font-size: .8rem; color: #435344; }
+.league-figures dd { color: var(--ltg-forest); font: bold 1.4rem Georgia, serif; font-variant-numeric: tabular-nums; margin: 3px 0 0; }
+.league-standings { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.league-standings :is(th,td) { text-align: right; padding: 9px 5px; border-bottom: 1px solid #d8ccb1; font-variant-numeric: tabular-nums; }
+.league-standings :is(th,td):not(:nth-child(2)) { white-space: nowrap; }
+.league-standings th:nth-child(2) { text-align: left; width: 100%; overflow-wrap: anywhere; }
+.league-standings tr[data-own="true"] { background: #f7e9bd; }
+.league-board-controls { gap: 5px; margin: 8px 0; }
+.league-announcement { white-space: pre-wrap; overflow-wrap: anywhere; }
+.league-form { display: grid; gap: 10px; max-width: 32rem; margin: 0 0 14px; }
+.league-form h3 { margin: 0; }
+.league-form label { display: grid; gap: 4px; font-weight: 600; }
+.league-form :is(input:not([type="checkbox"]),textarea), .league-season select { width: 100%; padding: 10px; border: 1px solid #a99d83; border-radius: 5px; font: inherit; background: #fffdf5; color: #213e2f; }
+.league-form .league-check { display: flex; align-items: center; }
+.league-form button { justify-self: start; }
+.league-page button.league-primary { color: var(--ltg-cream); background: var(--ltg-forest); }
+.league-season { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.league-season select { width: auto; }
+.golfer-history details { border-bottom: 1px solid #d8ccb1; }
+.golfer-history details:last-child { border-bottom: 0; }
+.golfer-history summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.golfer-history summary strong::before { content: "▸ "; }
+.golfer-history details[open] summary strong::before { content: "▾ "; }
+.golfer-history summary span { white-space: nowrap; color: var(--ltg-forest); font-weight: 700; }
+.golfer-figures { margin: 6px 0; }
+.ltg-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 680px) {
+  .league-overview { grid-template-columns: 1fr; gap: 0; }
+  .league-panel-body { padding: 10px; }
+  .league-standings :is(th,td) { padding: 8px 3px; font-size: .82rem; }
+}

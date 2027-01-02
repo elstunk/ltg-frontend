@@ -188,3 +188,20 @@ The disposable mobile fixture checks pre-start withdrawal guidance, a confirmed
 cut without a next-round tee time, a locked bench option, and a post-start
 withdrawal. It saves both swaps and verifies that processing player status
 preserves the captain's published score.
+
+## Private league pages
+
+The signed-in homepage shows the manager's league standings, the commissioner
+announcement and the next event. Create and join leagues under My leagues.
+League home links to overall and segment standings, its tournament schedule,
+team pages and the member-restricted commissioner settings. Team golfer history
+can be filtered by season and segment and expanded to individual events.
+
+The layout uses Yahoo's archived golf league as the reference for standings
+and team navigation. ESPN's dedicated League Manager Tools informed the
+commissioner page. The public PGA TOUR Fantasy site showed an offseason
+screen during review.
+
+Run `python tests/leagues.py` against the same local preview for mobile league
+coverage using a fixture API. The accompanying backend draft PR adds the
+private league API and database migration.
