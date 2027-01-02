@@ -8,6 +8,9 @@ const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:1 });
 const amount = value => value == null ? "—" : number.format(value);
 const activeRecord = row => row.status === "ACTIVE";
 const eventDate = new Intl.DateTimeFormat("en-US", { month:"short", day:"numeric", timeZone:"UTC" });
+const careerEventDate = new Intl.DateTimeFormat("en-US", {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const resultSeason = row => String(row.season ?? row.date.slice(0,4));
+const segmentLabel = segment => segment === "Covid" ? "COVID events" : `Segment ${segment}`;
 
 export function CareerStats({ career }) {
   const data = [
@@ -70,22 +73,27 @@ export function CareerArchive({ archive, base, Panel }) {
 }
 
 export function ArchivedResults({ results, teams, base, Panel }) {
-  const years = [...new Set(results.map(row => row.date.slice(0,4)))].sort().reverse();
-  const [year,setYear] = useState(years[0]);
+  const individual = !teams;
+  const years = [...new Set(results.map(resultSeason))].sort().reverse();
+  const [year,setYear] = useState(individual ? "" : years[0]);
   const [segment,setSegment] = useState("");
-  const season = results.filter(row => row.date.startsWith(year + "-"));
+  const season = results.filter(row => !year || resultSeason(row) === year);
+  const careerEvents = results.filter(row => row.kind === "event").sort((a,b) => b.date.localeCompare(a.date));
+  const events = (individual ? careerEvents : season.filter(row => row.kind === "event"))
+    .filter(row => (!year || resultSeason(row) === year) && (!segment || String(row.segment) === segment));
+  const latest = individual ? new Set(careerEvents.slice(0,3)) : null;
   const honors = season.filter(row => row.kind !== "event");
-  const events = season.filter(row => row.kind === "event" && (!segment || String(row.segment) === segment));
+  const segments = [...new Set([1,2,3,...season.filter(row => row.kind === "event").map(row => row.segment)])];
   return <Panel title={teams ? year + " season results" : "Archived wins and awards"}>
     <p className="ltg-muted">Recorded Lumber Yard results from the workbook.</p>
     <div className="archive-controls">
       {years.length > 1 && <label>Season<select aria-label="Archived season" value={year} onChange={e => {
         setYear(e.target.value);
         setSegment("");
-      }}>{years.map(value => <option key={value}>{value}</option>)}</select></label>}
+      }}>{individual && <option value="">All seasons</option>}{years.map(value => <option key={value}>{value}</option>)}</select></label>}
       <label>Tournament segment<select aria-label="Archived tournament segment" value={segment} onChange={e => setSegment(e.target.value)}>
         <option value="">All segments</option>
-        {[1,2,3].map(value => <option key={value} value={value}>Segment {value}</option>)}
+        {segments.map(value => <option key={value} value={value}>{segmentLabel(value)}</option>)}
       </select></label>
     </div>
     <StatStrip label="Archived results statistics" stats={[
@@ -97,15 +105,19 @@ export function ArchivedResults({ results, teams, base, Panel }) {
     {honors.length > 0 && <>
       <h3>Season honors</h3>
       <dl className="league-figures archive-figures">
-        {honors.map(row => <div key={row.name}><dt>{row.name}</dt><dd>{teams ? row.winner : year}</dd></div>)}
+        {honors.map(row => <div key={JSON.stringify([row.date,row.name,row.winner])}>
+          <dt>{row.name}</dt><dd>{teams ? row.winner : resultSeason(row)}</dd>
+        </div>)}
       </dl>
     </>}
     <h3>{teams ? "Tournament winners" : "Tournament wins"}</h3>
-    {events.length ? <ul className="league-list money-list">{events.map(row => {
+    {events.length ? <ul className="league-list money-list archive-win-list">{events.map(row => {
       const team = teams?.find(team => team.manager === row.winner);
-      return <li key={row.date + row.name}>
-        <div><strong>{row.name}</strong>
-          <small>{eventDate.format(new Date(row.date))} · Segment {row.segment}{row.major && " · Major"}</small>
+      const recent = latest?.has(row);
+      return <li key={JSON.stringify([row.date,row.name,row.winner])} data-recent={recent}>
+        <div><strong>{row.name}</strong>{recent && <span className="archive-win-tag">Recent win</span>}
+          <small>{(individual ? careerEventDate : eventDate).format(new Date(row.date))} · {segmentLabel(row.segment)}
+            {row.major && " · Major"}{row.shared && " · Shared win"}</small>
           {teams && <small>{team?.memberId ? <Link to={base + "/teams/" + team.memberId}>{team.team}</Link> :
             team?.team || row.winner}</small>}
         </div>

@@ -410,6 +410,8 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .finance-buy-in { font: bold 1.7rem Georgia, serif; }
 .finance-buy-in small { font: normal .95rem system-ui, sans-serif; }
 .money-list strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.archive-win-list li[data-recent="true"] { background: #f7e9bd; border-inline-start: 3px solid #977118; padding-inline: 8px; }
+.archive-win-tag { display: inline-block; margin-inline-start: 8px; font-size: .74rem; color: #624907; font-weight: 700; }
 .finance-form { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: end; margin: 10px 0 4px; }
 .finance-form label { flex: 1 1 180px; min-width: 0; display: grid; gap: 4px; }
 .finance-form input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--ltg-paper); }

@@ -49,12 +49,20 @@ archive = {"snapshotDate": "2026-12-30", "teams": [
     {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
              "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
     "salmonHallOfFame": [{"manager": "Sample Manager", "status": "Record", "tournaments": 22}], "results": historical}
+career_wins = [{"name": name, "winner": "Sample Manager", "date": date, "season": season,
+                "kind": "event", "segment": segment, "major": False, "payoutCents": 1000}
+               for name, date, season, segment in [
+                   ("Early Open", "2020-06-12", 2020, "Covid"),
+                   ("Autumn Open", "2023-10-12", 2024, 1),
+                   ("Summer Open", "2024-08-12", 2024, 4),
+                   ("Latest Open", "2026-05-12", 2026, 2),
+               ]]
 finance = {"buyInCents": 25000, "awards": [{"name": "Most Wins", "cents": 5000}], "events": [],
            "draftValues": [{"espnId": "111", "name": "Club Classic", "segment": 1, "valueCents": 10000,
                             "sourceEvent": "Old Club Classic", "sourceCents": 10000},
                            {"espnId": "222", "name": "New Open", "segment": 2, "valueCents": None}]}
 team = {"name": "The Rams", "own": True, "hasHistory": True,
-        "historicalResults": [historical[1]],
+        "historicalResults": [historical[1], *career_wins],
         "career": {**career, "snapshotDate": archive["snapshotDate"]}, "entries": [{
     "id": 14, "name": "Practice Open", "season": 2099, "segment": 1, "final": True,
     "points": 72.5, "captain": "Tiger Woods",
@@ -220,6 +228,16 @@ with sync_playwright() as pw:
     page.get_by_label("Segment", exact=True).select_option("2")
     expect(page.get_by_text("Tiger Woods", exact=True)).to_have_count(0)
     expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("12.5")
+    season = page.get_by_label("Archived season")
+    wins = page.locator(".archive-win-list li")
+    names = wins.locator("div > strong")
+    expect(season).to_have_value("")
+    expect(names).to_have_text(["Latest Open", "Summer Open", "Autumn Open", "Early Open"])
+    expect(wins.locator(".archive-win-tag")).to_have_count(3)
+    season.select_option("2024")
+    expect(names).to_have_text(["Summer Open", "Autumn Open"])
+    page.get_by_label("Archived tournament segment").select_option("4")
+    expect(names).to_have_text(["Summer Open"])
     page.get_by_role("link", name="Lumber History").click()
     expect(page.get_by_role("heading", name="Salmon Hall of Fame").locator("..")).to_contain_text("22 tournaments")
     expect(page.get_by_role("heading", name="2026 season results")).to_be_visible()
