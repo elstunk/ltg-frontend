@@ -9,6 +9,7 @@ import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
 import { BenchReport, ChalkWatch, LumberReport, RivalryResults } from "./LeagueNotebook.jsx";
+import { CupCard, SegmentScorecard, StartBudget, SundayScenarios, ThisWeek } from "./LeagueExtras.jsx";
 import PageHeader, { formatEventDate } from "../PageHeader.jsx";
 import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
@@ -238,6 +239,7 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
             </li>;
           })}
         </ol>
+        <SundayScenarios key={event.id} data={data} />
         <ChalkWatch data={data} />
         {Object.hasOwn(data,"openingRoundBench") && <BenchReport chance={data.openingRoundBench} />}
       </>}
@@ -283,6 +285,8 @@ function LeagueStandingTabs({ league, logos, params, setParams }) {
         </div>}
         <StandingFigures league={league} board={board} />
         <Standings league={league} board={board} logos={logos} />
+        {active === "Segment" && <SegmentScorecard key={segment} rows={league.boards[segment]}
+          teams={league.teams} ownTeamId={league.team_id} />}
       </>}
     </div>
   </>;
@@ -371,6 +375,7 @@ export function LeagueHome() {
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
     <a href="#league-schedule">Schedule</a>
+    {league.season != null && <a href="#league-toolkit">Start Budget &amp; Cup</a>}
     {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
     <a href="#message-board">Message board</a>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
@@ -381,6 +386,8 @@ export function LeagueHome() {
         {league.seasons.map(year => <option key={year}>{year}</option>)}
       </select></label>}
       <LeagueOverview key={league.season} league={league} params={params} setParams={setParams} />
+      {league.season != null && <LeagueToolkit key={"toolkit-" + league.season} league={league} base={base} />}
+      <ThisWeek events={league.events} archive={archive} base={base} />
       {hasCharts && <section id="league-stats" aria-labelledby="league-stats-title">
         <h2 id="league-stats-title">League stats</h2>
         <CareerCharts archive={archive} base={base} Panel={Panel} />
@@ -414,6 +421,49 @@ export function LeagueHome() {
       </div>
     </>}
   </Frame>;
+}
+
+function LeagueToolkit({ league, base }) {
+  const upcoming = league.events.find(event => !event.final && (event.status === "upcoming" || event.status === "live"));
+  const [segment,setSegment] = useState(upcoming?.segment ?? league.events.at(-1)?.segment ?? 1);
+  const [budgetOpen,setBudgetOpen] = useState(false);
+  const [cupOpen,setCupOpen] = useState(false);
+  const [pending,setPending] = useState(false);
+  const [notice,setNotice] = useState(null);
+  const budgetPath = base + "/start-budget?season=" + league.season + "&segment=" + segment;
+  const cupPath = base + "/cup";
+  const budget = useLeagueData(budgetOpen ? budgetPath : null);
+  const cup = useLeagueData(cupOpen ? cupPath + "?season=" + league.season : null);
+  async function changeCup(suffix,method,fields) {
+    if (pending) return;
+    setPending(true);
+    setNotice(null);
+    try {
+      await leagueApi(cupPath + suffix,{method,body:{season:league.season,...fields}});
+      cup.refresh();
+    } catch (error) {
+      setNotice({error:true,text:error.message});
+    } finally {
+      setPending(false);
+    }
+  }
+  return <section id="league-toolkit" className="league-toolkit" aria-label="League tools">
+    <details className="notebook-fold" onToggle={e => setBudgetOpen(e.currentTarget.open)}>
+      <summary>Start Budget</summary>
+      {budgetOpen && <>
+        <label className="budget-selector">Starts by segment<select value={segment} onChange={e => setSegment(Number(e.target.value))}>
+          {[1,2,3].map(value => <option value={value} key={value}>Segment {value}</option>)}
+        </select></label>
+        {budget.data ? <StartBudget key={segment} budget={budget.data} segment={segment} /> : <Loading result={budget} />}
+      </>}
+    </details>
+    <details className="notebook-fold" onToggle={e => setCupOpen(e.currentTarget.open)}>
+      <summary>Commissioner’s Cup</summary>
+      {cupOpen && (cup.data ? <CupCard data={cup.data} league={league} notice={notice} pending={pending}
+        onCreate={(semifinal,final) => changeCup("","POST",{semifinal,final})}
+        onEntry={join => changeCup("/entry","PUT",{join})} /> : <Loading result={cup} />)}
+    </details>
+  </section>;
 }
 
 function RecordNavigation({ base, current }) {

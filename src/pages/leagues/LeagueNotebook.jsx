@@ -7,6 +7,14 @@ function rankPicks(rows, metric) {
     .sort((a,b) => b[metric] - a[metric] || a.name.localeCompare(b.name));
 }
 
+function rosterCounts(teams) {
+  const counts = new Map();
+  for (const team of teams) {
+    for (const golfer of team.roster) counts.set(golfer.id,(counts.get(golfer.id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function ChalkWatch({ data }) {
   if (!data.revealed || !data.teams.length) return null;
   const golfers = new Map();
@@ -61,6 +69,11 @@ export function LumberReport({ data, event, base, turkeyWatch }) {
     .flatMap((round,index) => index > 0 && round.started && !golfer.rounds[index-1]?.started && golfer.daily?.[index] > 0 ?
       [{name:golfer.name,team:team.name,round:index+1,points:golfer.daily[index]}] : [])))
     .sort((a,b) => b.points - a.points)[0];
+  const counts = rosterCounts(data.teams);
+  const standout = data.teams.length > 1 && data.teams.flatMap(team => team.roster
+    .filter(golfer => counts.get(golfer.id) === 1 && golfer.points > 0)
+    .map(golfer => ({...golfer,team:team.name})))
+    .sort((a,b) => b.points - a.points || a.name.localeCompare(b.name))[0];
   return <section className="league-panel" id="lumber-report">
     <h2>The Lumber Report</h2>
     <div className="league-panel-body">
@@ -73,6 +86,7 @@ export function LumberReport({ data, event, base, turkeyWatch }) {
         <strong>{formatStat(winners[0].total)} pts</strong>{captainDecided ? " on the captain tiebreaker." : "."}</p>
       {captain && <p>Top captain <strong>{captain.name}</strong> earned {formatStat(topCaptain.captainPoints)} pts for {topCaptain.name}.</p>}
       {move && <p>Off the bench <strong>{move.name}</strong> earned {formatStat(move.points)} pts for {move.team} after moving into the Round {move.round} lineup.</p>}
+      {standout && <p><strong>Pick of the Week</strong> · Only {standout.team} rostered {standout.name}, who earned them {formatStat(standout.points)} pts.</p>}
       {!!turkeyWatch?.length && <p>Turkey watch <strong>{turkeyWatch.join(", ")}</strong> {turkeyWatch.length === 1 ? "is" : "are"} a win away this season.</p>}
     </div>
   </section>;

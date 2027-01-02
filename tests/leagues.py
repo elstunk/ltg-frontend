@@ -22,7 +22,8 @@ league = {
               {"id": 24, "team_name": "Fairway Crew", "commissioner": False}],
     "boards": [[{"rank": 1, "manager": 23, "total": 72.5, "played": 1},
                 {"rank": 2, "manager": 24, "total": 64, "played": 1}],
-               [{"rank": 1, "manager": 23, "total": 52.5, "played": 1, "dropped": 20}], [], []],
+               [{"rank": 1, "manager": 23, "total": 52.5, "played": 1, "dropped": 20,
+                 "events": [{"id": 14, "name": "Practice Open", "points": 20, "dropped": True}]}], [], []],
     "events": [{"id": 14, "name": "Practice Open", "season": 2099, "segment": 1,
                 "status": "final", "final": True},
                {"id": 16, "name": "Lumber Yard Invitational", "season": 2099, "segment": 1,
@@ -85,7 +86,7 @@ comparisons = {league_url + "/tournaments/14/rosters": {
     "openingRoundBench": {"incoming": "Bench A", "outgoing": "Shared Golfer", "gain": 2.5},
     "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
                   {**shared_golfer, "captain": True, "points": 21.25},
-                  {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False}]},
+                  {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False, "points": 11}]},
               {"id": 23, "name": "The Rams", "rank": 1, "total": 40, "daily": [10, 20, 5, 5], "bonus": 0, "roster": [shared_golfer]}]},
     league_url + "/tournaments/16/rosters": {
         "name": "Lumber Yard Invitational", "revealed": False, "teams": []}}
@@ -102,6 +103,12 @@ def respond(route):
             league_url + "/messages": {"posts": messages, "before": None},
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
+        replies[league_url + "/start-budget"] = {"remaining": 1, "golfers": [
+            {"id": "sample-1", "name": "Shared Golfer", "used": 1, "reserved": 1},
+            {"id": "sample-2", "name": "Different Golfer", "used": 0, "reserved": 0}]}
+        replies[league_url + "/cup"] = {"cup": {"open": True, "entrants": [23, 24],
+            "semifinals": [], "championship": None, "complete": False,
+            "semifinal": {"name": "Round One"}, "final": {"name": "Round Two"}}}
         replies[league_url + "/teams/24"] = {
             "name": "Fairway Crew", "entries": [{**team["entries"][0], "points": 28}]}
         if path not in replies:
@@ -177,6 +184,8 @@ with sync_playwright() as pw:
     segment_board = page.get_by_role("table", name="Segment 1 standings")
     expect(segment_board).to_contain_text("52.5")
     expect(segment_board).to_contain_text("20")
+    page.get_by_text("Segment scorecard", exact=False).first.click()
+    expect(page.get_by_role("list", name="Scores that count in this segment")).to_contain_text("20 pts · Dropped")
     played = page.get_by_role("columnheader", name="Played")
     assert played.evaluate("cell => cell.getBoundingClientRect().height < 48")
     page.get_by_role("combobox", name="Segment").select_option("2")
@@ -307,6 +316,15 @@ with sync_playwright() as pw:
     page.goto(base + league_url)
     expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_be_visible()
     expect(page.get_by_role("heading", name="The Lumber Report").locator("..")).to_contain_text("The Rams won with 40 pts")
+    expect(page.get_by_role("heading", name="The Lumber Report").locator("..")).to_contain_text("Pick of the Week")
+    page.locator("summary").filter(has_text="Start Budget").click()
+    budget = page.get_by_role("table", name=None).filter(has=page.get_by_role("columnheader", name="Reserved"))
+    expect(budget.get_by_role("row").filter(has_text="Shared Golfer").get_by_role("cell")).to_have_text(["1", "1", "1"])
+    page.get_by_role("button", name="Show unused golfers").click()
+    expect(budget.get_by_role("row").filter(has_text="Different Golfer")).to_be_visible()
+    page.locator("summary").filter(has_text="Commissioner’s Cup").click()
+    expect(page.get_by_role("list", name="Cup seeds")).to_contain_text("The Rams")
+    expect(page.get_by_role("button", name="Leave Cup")).to_be_enabled()
     expect(page.get_by_role("heading", name="Bench Report Round 1")).to_be_visible()
     page.locator("summary").filter(has_text="Chalk Watch").click()
     expect(page.get_by_role("heading", name="Most rostered")).to_be_visible()
@@ -344,6 +362,14 @@ with sync_playwright() as pw:
     expect(matchup).to_have_count(0)
     page.get_by_role("link", name="League home", exact=True).click()
     expect(page.get_by_role("combobox", name="Tournament")).to_have_value("16")
+    comparisons[league_url + "/tournaments/14/rosters"].update({"final": False, "scoredRounds": 3})
+    page.get_by_role("combobox", name="Tournament").select_option("14")
+    page.get_by_text("Sunday scenarios", exact=True).click()
+    page.get_by_role("combobox", name="First", exact=True).select_option("sample-1")
+    projection = page.get_by_role("list", name="Hypothetical standings")
+    expect(projection.get_by_role("listitem").first).to_contain_text("60 pts")
+    expect(projection.get_by_role("listitem").last).to_contain_text("53 pts")
+    fits(page)
     assert not errors, errors
     print("League, career archive, Salmon Hall of Fame, finance and rules passed at 320px")
     browser.close()
