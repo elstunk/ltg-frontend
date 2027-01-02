@@ -24,6 +24,7 @@ import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
 import { ArchivedLeagueTeam, LeagueCompare, LeagueCreator, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
   from "./pages/leagues/LeaguePages.jsx";
 import RulesPage from "./pages/RulesPage.jsx";
+import StatStrip from "./pages/StatStrip.jsx";
 
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
@@ -67,6 +68,10 @@ function HomePage() {
   const [loadError, setLoadError] = React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [attempt, setAttempt] = React.useState(0);
+  const [query,setQuery] = React.useState("");
+  const [eventStatus,setEventStatus] = React.useState("");
+  const shown = list.filter(event => (!eventStatus || event.status === eventStatus) &&
+    `${event.name} ${event.tour} ${event.date}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -129,6 +134,11 @@ function HomePage() {
       {loading && <p role="status">Loading tournaments…</p>}
       {loadError && <div role="alert" style={styles.error}>{loadError} <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}
       {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
+      {list.length > 0 && <StatStrip label="Tournament directory statistics" stats={[
+        ["Tournaments",list.length],["Upcoming",list.filter(event => event.status === "upcoming").length],
+        ["Live",list.filter(event => event.status === "live").length],
+        ["Completed",list.filter(event => event.completed).length]
+      ]} />}
 
       {featured && (
         <button
@@ -171,8 +181,16 @@ function HomePage() {
       {!!list.length && (
         <>
           <h3 style={styles.sectionTitle}>All Tournaments</h3>
+          <div className="board-controls tournament-directory-controls">
+            <label>Search tournaments<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+            <label>Status<select value={eventStatus} onChange={e => setEventStatus(e.target.value)}>
+              <option value="">All events</option><option value="upcoming">Upcoming</option>
+              <option value="live">Live</option><option value="completed">Completed</option>
+            </select></label>
+          </div>
+          {!shown.length && <p>No tournaments match your filters.</p>}
           <div style={styles.cardGrid}>
-            {list.map((t) => {
+            {shown.map((t) => {
               const tid = t.id;
               const title = t.name || t.title || tid;
               return (
@@ -185,7 +203,8 @@ function HomePage() {
                     <div style={styles.cardTitle}><Link to={`/research/${encodeURIComponent(tid)}`}>{title}</Link></div>
                     {t.tour && <div style={{ ...styles.badge, color: "#444" }}>{t.tour}</div>}
                   </div>
-                  {(t.date || t.start_date) && <div>{t.date || t.start_date}{t.completed ? " · Completed" : t.upcoming ? " · Upcoming" : ""}</div>}
+                  {(t.date || t.start_date) && <div>{t.date || t.start_date}{t.completed ? " · Completed" :
+                    t.status === "upcoming" ? " · Upcoming" : t.status === "live" ? " · Live" : ""}</div>}
                   {t.field_strength != null && (
                     <div style={styles.cardMetric}>Field: {t.field_strength}</div>
                   )}
@@ -363,7 +382,7 @@ const styles = {
 
   form: { display: "flex", gap: 10, alignItems: "center", margin: "10px 0 14px" },
   input: { flex: 1, minWidth: 0, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
-  button: { padding: "12px 18px", borderRadius: 10, border: "1px solid #ddd", background: "#111", color: "#fff", fontWeight: 600, cursor: "pointer" },
+  button: { padding: "6px 10px", borderRadius: 7, border: "1px solid #ddd", background: "var(--ltg-forest)", color: "#fff", fontWeight: 600, cursor: "pointer" },
   error: { color: "#b00020", marginBottom: 8 },
 
   quickRow: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 },

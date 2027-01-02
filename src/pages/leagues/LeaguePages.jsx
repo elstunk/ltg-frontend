@@ -6,6 +6,7 @@ import { ArchiveImport, ArchivedResults, CareerArchive, CareerStats, FinanceBoar
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
+import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -203,6 +204,14 @@ function TournamentStandings({ league, event, chooseEvent }) {
       <>
         <p className="ltg-muted">{data.final ? "Final standings" : data.scoredRounds ?
           `Points through round ${data.scoredRounds}` : "Waiting for the first round’s scores."}</p>
+        <StatStrip label="League tournament statistics" stats={[
+          ["Lineups submitted",teams.length],
+          ...(data.scoredRounds ? [
+            ["League best",maximum(teams.map(team => team.total).filter(Number.isFinite))],
+            ["League average",average(teams.map(team => team.total).filter(Number.isFinite))],
+            ...(teams.length > 1 ? [["Lead over second",teams[0].total-teams[1].total]] : [])
+          ] : [])
+        ]} />
         <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
           {teams.map(team => {
             const own = team.id === data.ownTeamId;
@@ -273,6 +282,12 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
   return <>
+    {!compact && <StatStrip label="League at a glance" stats={[
+      ["Teams",league.teams.length],
+      ["Scheduled events",league.events.length],
+      ["Finalized events",league.events.filter(event => event.final).length],
+      ["Teams scored",league.boards[0].length]
+    ]} />}
     <div className="league-overview">
       <Panel title="League standings">
         {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} />
@@ -549,7 +564,7 @@ function golferTotals(entries) {
     const names = new Map(entry.roster.map(golfer => [golfer.id, golfer.name]));
     for (const result of entry.golferResults) {
       if (!history.has(result.id)) history.set(result.id, {
-        id:result.id, name:names.get(result.id), rostered:0, started:0, captain:0, points:0, extra:0, events:[]
+        id:result.id, name:names.get(result.id), rostered:0, started:0, captain:0, points:0, extra:0, bonus:0, events:[]
       });
       const golfer = history.get(result.id);
       golfer.rostered++;
@@ -557,6 +572,7 @@ function golferTotals(entries) {
       golfer.captain += Number(result.captain);
       golfer.points += result.points;
       golfer.extra += result.captainExtra;
+      golfer.bonus += result.finishBonus ?? 0;
       golfer.events.push({ ...result, eventId:entry.id, name:entry.name, season:entry.season, segment:entry.segment });
     }
   }
@@ -564,10 +580,21 @@ function golferTotals(entries) {
 }
 
 function GolferHistory({ entries }) {
-  const golfers = golferTotals(entries);
+  const [query,setQuery] = useState("");
+  const [sort,setSort] = useState("points");
+  const all = golferTotals(entries);
+  const golfers = all.filter(golfer => golfer.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a,b) => b[sort]-a[sort] || a.name.localeCompare(b.name));
   return <Panel title="Golfer history">
     <p className="ltg-muted">Finalized tournaments in this league. Points include any captain boost.</p>
-    {!golfers.length ? <p>Golfer totals appear after your first finalized event.</p> :
+    {all.length > 0 && <div className="board-controls">
+      <label>Search team golfers<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <label>Sort golfers<select value={sort} onChange={e => setSort(e.target.value)}>
+        <option value="points">Points</option><option value="started">Events started</option>
+        <option value="captain">Captain picks</option><option value="extra">Captain extra</option>
+      </select></label>
+    </div>}
+    {!golfers.length ? <p>{all.length ? "No golfers match your search." : "Golfer totals appear after your first finalized event."}</p> :
       <div className="golfer-history">{golfers.map(golfer => <details key={golfer.id}>
         <summary><strong>{golfer.name}</strong><span>{points(golfer.points)} pts</span></summary>
         <dl className="league-figures golfer-figures">
@@ -575,6 +602,8 @@ function GolferHistory({ entries }) {
           <div><dt>Started</dt><dd>{golfer.started}</dd></div>
           <div><dt>Captain</dt><dd>{golfer.captain}</dd></div>
           <div><dt>Captain extra</dt><dd>{points(golfer.extra)}</dd></div>
+          <div><dt>Finish bonus</dt><dd>{points(golfer.bonus)}</dd></div>
+          <div><dt>Points per start</dt><dd>{points(golfer.started ? golfer.points/golfer.started : null)}</dd></div>
         </dl>
         <GolferEvents events={golfer.events} />
       </details>)}</div>}
@@ -588,6 +617,10 @@ function TeamDetail({ team, base, path, refresh }) {
   const seasons = [...new Set(team.entries.map(entry => entry.season))];
   const entries = team.entries.filter(entry =>
     (!year || String(entry.season) === year) && (!segment || String(entry.segment) === segment));
+  const finalized = entries.filter(entry => entry.final && Number.isFinite(entry.points));
+  const scores = finalized.map(entry => entry.points);
+  const golferResults = finalized.flatMap(entry => entry.golferResults);
+  const best = finalized.find(entry => entry.points === maximum(scores));
   function rename(e) {
     e.preventDefault();
     const body = {name:new FormData(e.currentTarget).get("name")};
@@ -610,6 +643,15 @@ function TeamDetail({ team, base, path, refresh }) {
       <option value="">All segments</option>
       {boardNames.slice(1).map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
     </select></label>}
+    {entries.length > 0 && <Panel title="Team performance">
+      <StatStrip label="Team tournament statistics" stats={[
+        ["Finalized events",scores.length],["Pending lineups",entries.length-scores.length],
+        ...(scores.length ? [["Total points",sum(scores)],["Points per event",average(scores)],["Best event",best.points,best.name],
+          ["Unique golfers",new Set(golferResults.map(result => result.id)).size],
+          ["Captain extra",sum(golferResults.map(result => result.captainExtra ?? 0))],
+          ["Finish bonus",sum(golferResults.map(result => result.finishBonus ?? 0))]] : [])
+      ]} />
+    </Panel>}
     <GolferHistory entries={entries} />
     <Panel title="Tournament history">
       {entries.length ? <div className="golfer-history">{entries.map(entry => <details key={entry.id}>

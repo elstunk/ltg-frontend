@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../lib/tournaments.js";
+import StatStrip, { average } from "./StatStrip.jsx";
 
 const labels = ["Overall", "Segment 1", "Segment 2", "Segment 3"];
 
@@ -32,6 +33,8 @@ export default function Season() {
     load().catch(() => { if (!signal.aborted) setError(true); });
     return () => controller.abort();
   }, [year]);
+  const events = data?.events.filter(event => !tab || event.segment === tab) ?? [];
+  const board = data?.boards[tab] ?? [];
 
   return <main className="ltg-page season">
     <header className="ltg-banner">
@@ -47,16 +50,21 @@ export default function Season() {
         <nav aria-label="Standings">
           {labels.map((name,i) => <button key={name} aria-pressed={tab === i} onClick={() => setTab(i)}>{name}</button>)}
         </nav>
+        <StatStrip label={`${labels[tab]} season statistics`} stats={[
+          ["Scheduled",events.length],["Finalized",events.filter(event => event.final).length],
+          ["Teams scored",board.length],
+          ...(board.length ? [["Leading points",board[0].total],["Average points",average(board.map(row => row.total))]] : [])
+        ]} />
         <p>{tab ? "One lowest score is dropped. The drop updates after each event." : "All finalized tournament scores count."}</p>
-        {data.boards[tab].length ? <table>
+        {board.length ? <table>
           <thead><tr><th>Rank</th><th>Team</th><th>Played</th>{tab > 0 && <th>Drop</th>}<th>Points</th></tr></thead>
-          <tbody>{data.boards[tab].map(row => <tr key={row.manager}>
+          <tbody>{board.map(row => <tr key={row.manager}>
             <td>{row.rank}</td><td>{row.manager}</td><td>{row.played}</td>
             {tab > 0 && <td>{row.dropped}</td>}<td><strong>{row.total}</strong></td>
           </tr>)}</tbody>
         </table> : <p>No final scores yet.</p>}
         <h2>Schedule</h2>
-        {data.events.filter(e => !tab || e.segment === tab).map(e => <p key={e.id}>
+        {events.map(e => <p key={e.id}>
           Segment {e.segment} · <Link to={e.final ? "/leaderboard/" + e.id : "/lineup/" + e.id}>{e.name}</Link>
         </p>)}
       </>}

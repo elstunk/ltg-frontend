@@ -13,7 +13,8 @@ export function tournamentsFrom(data) {
     const id = scalar(row?.id) || scalar(row?.slug);
     if (!id || id === "." || id === ".." || tournaments.has(id)) continue;
     tournaments.set(id, {
-      id, upcoming: Boolean(row.espn_id) && row.status === "upcoming", completed: row.status === "completed", name: scalar(row.name) || scalar(row.title) || id,
+      id, upcoming: Boolean(row.espn_id) && row.status === "upcoming", completed: row.status === "completed",
+      status:scalar(row.status), name: scalar(row.name) || scalar(row.title) || id,
       date: scalar(row.date) || scalar(row.start_date).split("T")[0],
       tour: scalar(row.tour), featured: row.featured === true,
       field_strength: scalar(row.field_strength?.metric ?? row.field_strength) || null,
@@ -55,5 +56,6 @@ export function leaderboardFrom(data) {
   if (!Array.isArray(rows) || rows.some(row => row?.entry_id == null)) {
     throw new Error("Leaderboard entries unavailable");
   }
-  return { leaderboard: rows, updated_at, scoring: data?.scoring, final: data?.final };
+  return { leaderboard: rows, updated_at, scoring: data?.scoring, final: data?.final,
+    tournament:scalar(data?.tournament),rounds:Array.isArray(data?.rounds) ? data.rounds : [] };
 }

@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright, expect
 BASE = os.getenv("PREVIEW_URL", "http://127.0.0.1:4173")
 event = {"id": "a & b", "title": "Invitational" * 4, "start_date": "2026-01-12", "featured": True}
 entry = {"entry_id": 12, "user": {"name": "Test entry"}, "rank": 1}
-players = [{"name": "Test player", "tier": "A", "player_id": "p1"}]
+players = [{"name": "Test player", "tier": "A", "player_id": "p1", "country": "USA",
+            "rounds": [{"round": 1, "strokes": 67}, {"round": 2, "strokes": 71}]}]
 
 
 def fits(page):
@@ -68,6 +69,10 @@ with sync_playwright() as pw:
         replies["/api/tournament/a%20%26%20b/research"] = (200, {"player_form": players})
         page.get_by_role("link", name=event["title"]).press("Enter")
         expect(page.get_by_text("Test player")).to_be_visible()
+        expect(page.get_by_label("Field low by round")).to_contain_text("67")
+        expect(page.get_by_role("cell", name="69", exact=True)).to_be_visible()
+        page.get_by_role("searchbox", name="Search players").fill("does not match")
+        expect(page.get_by_role("status")).to_contain_text("0 of 1 players")
         fits(page)
         page.go_back()
         page.get_by_text("Build lineup").click()
@@ -76,6 +81,9 @@ with sync_playwright() as pw:
         page.go_back()
         page.get_by_text("Leaderboard").click()
         expect(page.get_by_text("Test entry")).to_be_visible()
+        page.get_by_role("searchbox", name="Search teams").fill("does not match")
+        expect(page.get_by_text("No teams match your search.")).to_be_visible()
+        page.get_by_role("searchbox", name="Search teams").clear()
         fits(page)
         for body in ({"leaderboard": [entry]}, [{"data": [entry]}], [{"id": 1}]):
             replies["/api/leaderboard/a%20%26%20b"] = (200, body)

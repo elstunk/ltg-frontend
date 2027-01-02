@@ -94,6 +94,15 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .ltg-banner nav, .ltg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .ltg-banner nav a:hover { text-decoration-color: var(--ltg-gold); }
 .ltg-banner nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.ltg-banner.league-masthead, :is(.research-page,.season,.lineup,.tournament-leaderboard) .ltg-banner {
+  padding: clamp(14px, 3vw, 26px);
+  border-radius: 12px;
+}
+:is(.league-masthead,.research-page .ltg-banner,.season .ltg-banner,.lineup .ltg-banner,.tournament-leaderboard .ltg-banner) h1 {
+  font-size: clamp(1.65rem, 4.8vw, 2.7rem);
+  margin-block: 8px;
+}
+.league-masthead nav { gap: 0 12px; }
 .ltg-muted { color: #4b6257; font-size: .875rem; }
 .ltg-page :focus-visible { outline: 3px solid #896418; outline-offset: 3px; }
 .ltg-page button, .ltg-page select {
@@ -297,6 +306,22 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .league-figures div { border: 1px solid #d8ccb1; border-radius: 6px; background: var(--ltg-paper); padding: 8px; min-width: 0; }
 .league-figures dt { font-size: .8rem; color: #435344; }
 .league-figures dd { color: var(--ltg-forest); font: bold 1.4rem Georgia, serif; font-variant-numeric: tabular-nums; margin: 3px 0 0; }
+.stat-strip { grid-template-columns: repeat(auto-fit,minmax(min(115px,100%),1fr)); margin-block: 12px; }
+.stat-strip small { display: block; margin-top: 4px; color: #435344; }
+.stat-strip dd { font-size: clamp(1.2rem, 4.5vw, 1.7rem); }
+.stat-table-scroll { overflow-x: auto; }
+.stat-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.stat-table :is(th,td) { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
+.stat-table :is(th,td):first-child { position: sticky; left: 0; text-align: left; white-space: normal; min-width: 7.5rem; }
+.stat-table thead { color: var(--ltg-paper); background: var(--ltg-forest); }
+.stat-table thead th:first-child { background: var(--ltg-forest); }
+.stat-table tbody th:first-child { background: var(--ltg-paper); }
+.stat-table small { display: block; color: #435344; font-weight: normal; }
+.stat-table summary { min-height: 32px; cursor: pointer; }
+.board-controls input { min-height: 40px; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+.board-entry[data-leader="true"] { border-inline-start: 4px solid var(--ltg-gold); }
+.season button[aria-pressed="true"] { background: var(--ltg-forest); }
+.tournament-directory-controls { margin-bottom: 10px; }
 .league-standings { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .league-standings :is(th,td) { text-align: right; padding: 9px 5px; border-bottom: 1px solid #d8ccb1; font-variant-numeric: tabular-nums; }
 .league-standings :is(th,td):not(:nth-child(2)) { white-space: nowrap; }
@@ -549,4 +574,13 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .league-overview { grid-template-columns: 1fr; gap: 0; }
   .league-panel-body { padding: 10px; }
   .league-standings :is(th,td) { padding: 8px 3px; font-size: .82rem; }
+}
+
+@media (pointer: fine) {
+  .ltg-page button:not(.featured):not(.lineup-pick), .league-compare-action {
+    min-height: 34px;
+    padding-block: 4px;
+    padding-inline: 8px;
+  }
+  .ltg-banner.league-masthead nav a { min-height: 34px; }
 }

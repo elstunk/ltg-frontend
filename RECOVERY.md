@@ -191,6 +191,22 @@ preserves the captain's published score.
 
 ## Private league pages
 
+### Statistics and page treatments
+
+Use the shared StatStrip for related figures. The directory counts listed
+tournaments by status. Research summarizes the current field, reported tee
+times and completed golf rounds, with sortable or searchable golfer rows.
+The tournament leaderboard uses ranked fantasy entries and published stroke
+maps for field lows. The latter are separate from fantasy round points.
+League and season figures follow the selected event, segment or season.
+Team statistics use the filtered, finalized entries and show points, starts,
+captain contributions and finish bonuses. History and Finance continue to use
+recorded workbook values or commissioner settings.
+
+Secondary buttons are compact with a mouse and keep larger touch targets.
+League settings, Rules and sign-in retain their existing controls and purpose.
+Read DESIGN-REFERENCES.md before extending the layout.
+
 The signed-in homepage shows the manager's league standings, the commissioner
 announcement and the next event. Create and join leagues under My leagues.
 On the league homepage, Tournament uses the private post-tee roster results

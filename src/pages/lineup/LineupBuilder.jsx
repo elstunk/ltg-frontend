@@ -4,6 +4,7 @@ import { useParams, Link } from "react-router-dom";
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 import { LineupGolferHistory } from "./GolferEvents.jsx";
 import TeamScorecard from "./TeamScorecard.jsx";
+import StatStrip from "../StatStrip.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
@@ -236,6 +237,15 @@ function Roster({ id, data }) {
       choices={slotChoices} pick={pickSlot} setCaptain={!busy && !frozen && !finished && !fieldUpdate ? pid => {
         setDraft({...draft,captain:pid}); setMessage("");
       } : undefined} />
+    <StatStrip label="Lineup and field statistics" stats={[
+      ["Field size",data.player_form.length],
+      ["Tee times posted",data.player_form.filter(player => Number.isFinite(Date.parse(player.tee_time))).length],
+      ["Roster alerts",card.filter(golfer => ["Withdrawn","Missed cut"].includes(golfer.status)).length],
+      ...(team ? [["Locked roster spots",data.player_form.filter(player =>
+        roster.includes(player.player_id) && locked(player)).length]] : []),
+      ...(team?.season ? [["At segment limit",data.player_form.filter(player =>
+        roster.includes(player.player_id) && exhausted(player.player_id)).length]] : [])
+    ]} />
     {team?.season && <p><Link to="/season">{team.season} · Segment {team.segment}</Link> · Three starts per golfer.
       Saved starts reserve a use. Benching all rounds costs no use.</p>}
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&

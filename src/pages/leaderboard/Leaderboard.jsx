@@ -2,6 +2,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
 import { API_BASE, leaderboardFrom } from "../../lib/tournaments.js";
+import StatStrip, { average, formatStat, maximum } from "../StatStrip.jsx";
+
+function teamName(row) {
+  const name = row.user?.name;
+  return typeof name === "string" && !name.includes("@") ? name : "Anonymous";
+}
 
 export default function Leaderboard() {
   const { id = "demo" } = useParams();
@@ -10,6 +16,7 @@ export default function Leaderboard() {
   const [sortKey, setSortKey] = useState("rank");
   const [sortDir, setSortDir] = useState("asc");
   const [poll, setPoll] = useState(true);
+  const [query,setQuery] = useState("");
 
   const pending = React.useRef(null);
   async function load() {
@@ -41,7 +48,7 @@ export default function Leaderboard() {
 
   const points = data?.scoring === "ltg";
   const rows = useMemo(() => {
-    const items = data?.leaderboard || [];
+    const items = (data?.leaderboard ?? []).filter(row => teamName(row).toLowerCase().includes(query.trim().toLowerCase()));
     const sorted = [...items].sort((a, b) => {
       const A = a[sortKey];
       const B = b[sortKey];
@@ -53,20 +60,34 @@ export default function Leaderboard() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return sorted;
-  }, [data, sortKey, sortDir]);
+  }, [data, sortKey, sortDir, query]);
+  const teams = data?.leaderboard ?? [];
+  const totals = teams.map(team => team.total).filter(Number.isFinite);
+  const high = maximum(totals);
+  const roundCount = maximum(teams.map(team => team.daily?.length ?? 0)) ?? 0;
 
   return (
-    <main className="ltg-page">
+    <main className="ltg-page tournament-leaderboard">
       <header className="ltg-banner">
         <Link to="/">The Lumber Yard</Link>
         <h1>Leaderboard</h1>
+        {data?.tournament && <p>{data.tournament}</p>}
         <nav aria-label="Tournament">
           <Link to={`/research/${encodeURIComponent(id)}`}>Research</Link>
           <Link to={`/lineup/${encodeURIComponent(id)}`}>Build lineup</Link>
           <Link to="/season">Season standings</Link>
         </nav>
       </header>
+      {teams.length > 0 && <StatStrip label="Tournament standings statistics" stats={[
+        ["Teams",teams.length],
+        ...(points ? [["Rounds scored",roundCount],["Leading points",high],["Average points",average(totals)],
+          ["Top captain",maximum(teams.map(row => row.captain_points).filter(Number.isFinite))],
+          ...(data.final ? [["Top finish bonus",maximum(teams.map(row => row.bonus).filter(Number.isFinite))]] : [])] : [])
+      ]} />}
+      {data?.rounds?.length > 0 && <StatStrip label="Golf field round lows" stats={data.rounds.map(round =>
+        [`R${round.round} low`,round.low,`${round.completed} completed · ${round.atLow} at the low`])} />}
       <div className="board-controls">
+        {teams.length > 0 && <label>Search teams<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>}
         <label>Sort by
           <select value={sortKey} onChange={e => setSortKey(e.target.value)}>
             <option value="rank">Rank</option>
@@ -82,32 +103,32 @@ export default function Leaderboard() {
           </select>
         </label>
         <div className="ltg-actions">
-          <button onClick={() => setPoll(p => !p)}>{poll ? "Pause updates" : "Resume updates"}</button>
-          <button onClick={load}>Refresh</button>
+          <button className="ltg-compact" onClick={() => setPoll(p => !p)}>{poll ? "Pause updates" : "Resume updates"}</button>
+          <button className="ltg-compact" onClick={load}>Refresh</button>
         </div>
       </div>
 
       {err && rows.length > 0 && <p role="alert">Refresh failed. Showing previous standings.</p>}
       {points && <p>{data.final ? "Finish bonuses included" : "Round points only · finish bonuses pending"}. Higher captain points break ties.</p>}
       {rows.length > 0 ? <ol className="board-list" aria-label="Tournament standings">
-        {rows.map(row => <Standing key={row.entry_id} row={row} points={points} />)}
+        {rows.map(row => <Standing key={row.entry_id} row={row} points={points} high={high} />)}
       </ol> : <p role={err ? "alert" : "status"}>
-        {err ? "Leaderboard unavailable. Try refreshing." : data ? "No entries yet." : "Loading leaderboard…"}
+        {err ? "Leaderboard unavailable. Try refreshing." : teams.length ? "No teams match your search." :
+          data ? "No entries yet." : "Loading leaderboard…"}
       </p>}
       {data?.updated_at && <p className="ltg-muted">Updated {new Date(data.updated_at).toLocaleString()}</p>}
     </main>
   );
 }
 
-function Standing({ row, points }) {
-  const name = row.user?.name;
+function Standing({ row, points, high }) {
   return (
-    <li className="board-entry">
+    <li className="board-entry" data-leader={row.rank === 1}>
       <div className="board-summary">
         <span className="board-rank" aria-label={`Rank ${row.rank ?? "unavailable"}`}>{row.rank ?? "—"}</span>
-        <h2>{typeof name === "string" && !name.includes("@") ? name : "Anonymous"}</h2>
+        <h2>{teamName(row)}</h2>
         <div className="board-total">
-          <strong>{points ? row.total : fmtScore(row.total)}</strong>
+          <strong>{points ? formatStat(row.total) : fmtScore(row.total)}</strong>
           <small>{points ? "Total points" : "Total score"}</small>
         </div>
       </div>
@@ -117,6 +138,7 @@ function Standing({ row, points }) {
             <span key={index}>R{index + 1} <b>{value}</b></span>)}
           {row.bonus != null && <span>Finish bonus <b>{row.bonus}</b></span>}
           {Number.isFinite(row.captain_points) && <span className="captain-points">Captain: {row.captain_points}</span>}
+          {Number.isFinite(row.total) && row.total < high && <span>Back <b>{formatStat(high-row.total)}</b></span>}
         </> : <>
           {row.picks && <span>{fmtPicks(row.picks)}</span>}
           {row.tiebreaker != null && <span>Tiebreaker <b>{row.tiebreaker}</b></span>}

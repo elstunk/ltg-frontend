@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import StatStrip from "../StatStrip.jsx";
 
 const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", maximumFractionDigits:2});
 const dollars = cents => cents == null ? "Not set" : money.format(cents / 100).replace(/\.00$/, "");
@@ -29,6 +30,12 @@ export function CareerArchive({ archive, base, Panel }) {
     .filter(row => scope === "all" || row.active)
     .sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1) || a.team.localeCompare(b.team));
   return <>
+    <StatStrip label="Lumber History statistics" stats={[
+      ["Teams on record",archive.teams.length],
+      ["Active in snapshot",archive.teams.filter(row => row.active).length],
+      ["Recorded events",(archive.results ?? []).filter(row => row.kind === "event").length],
+      ["Hall of Fame streaks",archive.salmonHallOfFame.length]
+    ]} />
     {archive.results?.length > 0 && <ArchivedResults results={archive.results} teams={archive.teams} base={base} Panel={Panel} />}
     <Panel title="Salmon Hall of Fame">
       <ol className="league-list salmon-streaks">
@@ -81,6 +88,12 @@ export function ArchivedResults({ results, teams, base, Panel }) {
         {[1,2,3].map(value => <option key={value} value={value}>Segment {value}</option>)}
       </select></label>
     </div>
+    <StatStrip label="Archived results statistics" stats={[
+      ["Events recorded",events.length],
+      ["Major events",events.filter(row => row.major).length],
+      ["Winning managers",new Set(events.map(row => row.winner)).size],
+      ["Season honors",honors.length]
+    ]} />
     {honors.length > 0 && <>
       <h3>Season honors</h3>
       <dl className="league-figures archive-figures">
@@ -115,6 +128,7 @@ export function FinanceBoard({ finance, Panel }) {
   const draft = finance.draftValues.filter(row => !segment || String(row.segment) === segment);
   const priced = draft.filter(row => row.valueCents != null);
   const total = priced.reduce((sum,row) => sum + row.valueCents,0);
+  const valuedEvents = finance.events.filter(row => row.valueCents != null);
   return <>
     <Panel title="Season buy-in"><p className="finance-buy-in">{dollars(finance.buyInCents)} <small>per manager</small></p></Panel>
     {finance.draftValues.length > 0 && <Panel title="2027 draft tournament values">
@@ -126,7 +140,10 @@ export function FinanceBoard({ finance, Panel }) {
       <p><strong>{dollars(total)}</strong> proposed · {priced.length}/{draft.length} tournaments valued</p>
       <ValueList rows={draft} />
     </Panel>}
-    {finance.events.length > 0 && <Panel title="League tournament values"><ValueList rows={finance.events} /></Panel>}
+    {finance.events.length > 0 && <Panel title="League tournament values">
+      <p><strong>{dollars(valuedEvents.reduce((sum,row) => sum + row.valueCents,0))}</strong> configured · {valuedEvents.length}/{finance.events.length} tournaments valued</p>
+      <ValueList rows={finance.events} />
+    </Panel>}
     {finance.awards.length > 0 && <Panel title="2026 awards reference">
       <ul className="league-list money-list">{finance.awards.map(row =>
         <li key={row.name}><span>{row.name}</span><strong>{dollars(row.cents)}</strong></li>)}</ul>
