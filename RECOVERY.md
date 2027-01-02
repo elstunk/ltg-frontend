@@ -297,6 +297,13 @@ historical tournament results for the disposable test.
 
 ### Slot-based roster editing
 
+The practice opening round uses a single guided popup. Pick two A golfers,
+four B golfers, then two C golfers. Each tier fills its starter slots first
+and automatically advances when full. Review supports same-tier swaps, touch
+controls and one captain selection. Saving stores the lineup without revealing
+scores. Play round 1 uses the saved lineup; changes after first reveal follow
+the normal round rules. The regular event builder retains its slot picker.
+
 The Lumber Yard scorecard exposes open starter and bench slots as tier-scoped
 pickers. Managers can search eligible golfers, filter by whether a golfer is
 already rostered, and sort by name or available event data. The captain

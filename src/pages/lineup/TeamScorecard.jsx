@@ -32,14 +32,17 @@ function CardStats({ stats }) {
   </div>;
 }
 
-function SlotPicker({ initialSlot, roster, choices, close, pick }) {
+export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }) {
   const dialog = useRef(null);
   const profileHeading = useRef(null);
+  const title = useRef(null);
+  const search = useRef(null);
   const [tier,setTier] = useState(initialSlot.tier);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("all");
   const [sort,setSort] = useState("name");
   const [profileId,setProfileId] = useState(null);
+  const [reviewing,setReviewing] = useState(Boolean(guided && roster.length === 8));
   const slot = { tier, starting:initialSlot.starting };
   const golfers = choices(slot);
   const profile = golfers.find(golfer => golfer.id === profileId);
@@ -62,9 +65,26 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
   useEffect(() => {
     if (profileId !== null) profileHeading.current?.focus();
   }, [profileId]);
+  useEffect(() => {
+    if (reviewing) title.current?.focus();
+  }, [reviewing]);
   function choose(id) {
     pick(id,slot);
-    dialog.current.close();
+    if (!guided) {
+      dialog.current.close();
+      return;
+    }
+    setProfileId(null);
+    const next = tiers.find(value =>
+      roster.filter(golfer => golfer.tier === value).length + Number(value === tier) < guided.quota[value]);
+    if (!next) {
+      setReviewing(true);
+    } else if (next !== tier && roster.filter(golfer => golfer.tier === tier).length + 1 === guided.quota[tier]) {
+      setTier(next);
+      setQuery("");
+      setFilter("all");
+      requestAnimationFrame(() => search.current?.focus());
+    }
   }
   function switchTier(event,index) {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -79,10 +99,15 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
   return <dialog ref={dialog} className="lineup-picker" data-profile={Boolean(profile)} aria-labelledby="lineup-picker-title" onClose={close}
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); dialog.current.close(); } }}>
     <div className="lineup-picker-heading">
-      <h3 id="lineup-picker-title">Tier {slot.tier} {slot.starting ? "starter" : "bench"}</h3>
+      <h3 id="lineup-picker-title" ref={title} tabIndex={-1}>{reviewing ? "Review lineup" : guided ?
+        `Pick Tier ${tier} · ${roster.filter(golfer => golfer.tier === tier).length}/${guided.quota[tier]}` :
+        `Tier ${slot.tier} ${slot.starting ? "starter" : "bench"}`}</h3>
       <button type="button" onClick={() => dialog.current.close()}>Close</button>
     </div>
-    {profile ? <div className="lineup-golfer-profile">
+    {reviewing ? <>
+      <button type="button" onClick={() => setReviewing(false)}>Edit picks</button>
+      {guided.review}
+    </> : profile ? <div className="lineup-golfer-profile">
       <button type="button" onClick={() => setProfileId(null)}>Back to golfers</button>
       <h4 ref={profileHeading} tabIndex={-1}>{profile.name}</h4>
       {profile.detail && <p>{profile.detail}</p>}
@@ -101,7 +126,8 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
       </>}
       {!profile.hasTeamHistory && !profile.stats?.length && !profile.rounds?.length &&
         <p className="ltg-muted">No stats are available yet.</p>}
-      <div className="draft-action-bar"><button type="button" className="league-primary" onClick={() => choose(profile.id)}>
+      <div className="draft-action-bar"><button type="button" className="league-primary"
+        disabled={guided && !profile.canPick} onClick={() => choose(profile.id)}>
         Choose {profile.name}
       </button></div>
     </div> : <>
@@ -112,7 +138,7 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
     </div>
     <div className="lineup-picker-layout">
     <div id="picker-tier-results" role="tabpanel" aria-labelledby={"picker-tier-" + tier}>
-    <label>Search golfers<input type="search" value={query} onChange={event => setQuery(event.target.value)}
+    <label>Search golfers<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)}
       onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
     <div className="lineup-picker-controls">
       <label>Filter golfers<select value={filter} onChange={event => setFilter(event.target.value)}>
@@ -148,8 +174,11 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
           </th>
           <td>{golfer.starts == null ? "—" : `${golfer.starts}/3`}</td>
           {pickerColumns.map(([key]) => <td key={key}>{golfer.rowStats?.[key] ?? "—"}</td>)}
-          <td><button type="button" className="league-primary" aria-label={`Select ${golfer.name}`}
-            onClick={() => choose(golfer.id)}>Select</button></td>
+          <td>{guided && golfer.onRoster ?
+            <button type="button" aria-label={`Remove ${golfer.name}`} disabled={guided.busy}
+              onClick={() => guided.remove(golfer.id)}>Remove</button> :
+            <button type="button" className="league-primary" aria-label={`Select ${golfer.name}`}
+              disabled={guided && !golfer.canPick} onClick={() => choose(golfer.id)}>Select</button>}</td>
         </tr>)}</tbody>
       </table>
     </div></> : <p>No eligible golfers match.</p>}
@@ -164,6 +193,9 @@ function SlotPicker({ initialSlot, roster, choices, close, pick }) {
       </div>)}
     </aside>
     </div>
+    {guided && roster.length === 8 && <div className="draft-action-bar">
+      <button type="button" className="league-primary" onClick={() => setReviewing(true)}>Review lineup</button>
+    </div>}
     </>}
   </dialog>;
 }

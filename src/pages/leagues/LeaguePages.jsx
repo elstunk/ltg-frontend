@@ -388,6 +388,7 @@ export function LeaguePractice() {
   return <Frame title="Practice tournament" navigation={<><Link to={base}>League home</Link>
     <Link to={base + "/rules"}>Rules</Link></>}>
     {result.data ? <PracticeReplay initial={result.data} leaguePath={base}
+      save={body => leagueApi(path + "/lineup", {method:"PUT",body})}
       advance={body => leagueApi(path + "/round", {method:"POST",body})}
       reset={body => leagueApi(path + "/reset", {method:"POST",body})} /> : <Loading result={result} />}
   </Frame>;

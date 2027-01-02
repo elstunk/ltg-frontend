@@ -388,6 +388,9 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .practice-tier-roster .league-list > li { flex-wrap: wrap; }
 .practice-roster-score-grid { display: grid; grid-template-columns: minmax(0,2.3fr) repeat(6,minmax(0,1fr)) minmax(105px,1.8fr); gap: 6px; }
 .practice-tier-roster .league-list > .practice-roster-score-grid { position: relative; display: grid; gap: 6px; }
+.practice-roster-score-grid[data-setup="true"] { grid-template-columns: minmax(0,1fr) minmax(0,2fr); align-items: center; }
+.lineup-picker label.practice-captain { display: inline-flex; margin: 0; }
+.lineup-picker input[type="radio"] { min-height: 0; padding: 0; }
 .practice-roster-score-grid.practice-score-header { padding-inline: 0; }
 .practice-roster-controls { justify-content: end; gap: 4px 8px; }
 .practice-roster-controls select { max-width: 100%; min-height: 44px; padding: 4px; }
