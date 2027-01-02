@@ -6,6 +6,20 @@ import RosterComparison from "./RosterComparison.jsx";
 const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
 const points = value => new Intl.NumberFormat(undefined, {maximumFractionDigits:2}).format(value);
+const scoreLabels = ["R1","R2","R3","R4","Bonus","Total"];
+const scoreValue = score => score == null ? "—" : points(score);
+
+function ScoreBreakdown({ scores, captainPoints, hover = false }) {
+  const labels = ["Round 1","Round 2","Round 3","Round 4","Finish bonus","Total"];
+  if (hover) return <span className="practice-score-flyout" aria-hidden="true">
+    {labels.map((label,index) => <span key={label}><span>{label}</span><b>{scoreValue(scores[index])}</b></span>)}
+    <span><span>Captain points included</span><b>{points(captainPoints)}</b></span>
+  </span>;
+  return <dl className="practice-score-details">
+    {labels.map((label,index) => <div key={label}><dt>{label}</dt><dd>{scoreValue(scores[index])}</dd></div>)}
+    <div><dt>Captain points included</dt><dd>{points(captainPoints)}</dd></div>
+  </dl>;
+}
 
 function replayCards(game, golfers, roster, starters, captain) {
   return roster.map(id => ({
@@ -22,20 +36,31 @@ function PracticeStandings({ game, golfers, compare }) {
     <div className="league-panel-body">
       {own && <p><strong>Your team</strong> · Rank {own.rank} of {game.teams.length} · {points(own.total)} points</p>}
       <p className="ltg-muted">{game.lows.map((low,index) => `R${index+1} low: ${low}`).join(" · ")}</p>
+      <div className="practice-score-grid practice-score-header" aria-hidden="true">
+        <span>Team</span>{scoreLabels.map(label => <span key={label}>{label}</span>)}
+      </div>
       <ol className="practice-board">
-        {game.leaderboard.map(team => <li key={team.id} data-own={team.id === 0}>
+        {game.leaderboard.map(team => {
+          const scores = [team.daily[0],team.daily[1],team.daily[2],team.daily[3],game.finished ? team.bonus : null,team.total];
+          return <li key={team.id} data-own={team.id === 0}>
           <details>
-            <summary><span>{team.rank}. <strong>{team.name}</strong>
+            <summary className="practice-score-grid"><span className="practice-team-name">{team.rank}. <strong>{team.name}</strong>
               <small>{team.id === 0 ? "Your team" : "Sample lineup"}</small></span>
-              <strong>{points(team.total)}</strong>
+              {scoreLabels.map((label,index) =>
+                <span key={label} className="practice-score-value" data-total={label === "Total"}>
+                  <span className="practice-score-label">{label}</span>
+                  <span>{scoreValue(scores[index])}</span>
+                  {label === "Total" && <ScoreBreakdown scores={scores} captainPoints={team.captainPoints} hover />}
+                </span>
+              )}
             </summary>
-            <p>Captain points {points(team.captainPoints)}{game.finished && ` · Finish bonuses ${points(team.bonus)}`}</p>
-            <p>{team.daily.map((score,index) => `R${index+1} ${points(score)}`).join(" · ")}</p>
+            <ScoreBreakdown scores={scores} captainPoints={team.captainPoints} />
             <ul>{team.roster.map(pick => <li key={pick.id}>{golfers[pick.id].name} · {pick.starter ? "Started this round" : "Bench"}{pick.captain && " · Captain"}</li>)}</ul>
           </details>
           {team.id !== 0 && <button type="button" className="practice-compare-button" onClick={() => compare(team.id)}
             aria-label={"Compare with " + team.name}>Compare</button>}
-        </li>)}
+        </li>;
+        })}
       </ol>
     </div>
   </section>;

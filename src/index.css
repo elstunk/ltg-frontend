@@ -325,7 +325,27 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .practice-captain { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
 .practice-board > li { padding: 6px 10px; background: var(--ltg-paper); border: 1px solid var(--line); border-radius: 8px; }
 .practice-board > li[data-own="true"] { border-color: #977118; background: #fff2c7; }
-.practice-board summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; cursor: pointer; }
+.practice-board summary { align-items: center; min-height: 44px; cursor: pointer; }
+.practice-score-grid { display: grid; grid-template-columns: minmax(0,2.5fr) repeat(6,minmax(0,1fr)); gap: 6px; }
+.practice-score-header { padding: 0 11px; color: #4b6257; font-size: .8rem; font-weight: 700; }
+.practice-score-header > :not(:first-child), .practice-score-value { text-align: right; }
+.practice-score-value { min-width: 0; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.practice-score-value[data-total="true"] { position: relative; font-weight: 800; }
+.practice-score-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.practice-score-flyout { display: none; position: absolute; right: 0; top: 100%; z-index: 5; width: min(220px,75vw); padding: 8px; background: var(--ltg-paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px #173b2730; pointer-events: none; font-weight: 400; }
+.practice-score-flyout > span, .practice-score-details > div { display: flex; justify-content: space-between; text-align: left; gap: 8px; padding: 2px 4px; }
+.practice-score-details { max-width: 24rem; margin: 8px 0; }
+.practice-score-details dd { margin: 0; font-weight: 700; }
+@media (hover:hover) {
+  .practice-board details:not([open]) .practice-score-value[data-total="true"]:hover .practice-score-flyout { display: block; }
+}
+@media (max-width: 620px) {
+  .practice-score-header { display: none; }
+  .practice-score-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .practice-team-name { grid-column: 1 / -1; }
+  .practice-score-value { padding: 5px 0; text-align: center; border-top: 1px solid var(--line); }
+  .practice-score-label { display: block; position: static; width: auto; height: auto; clip-path: none; color: #4b6257; font-size: .68rem; }
+}
 .practice-board summary small { display: block; }
 .practice-board details p { margin: 6px 0; }
 .practice-compare-button { margin-top: 4px; }

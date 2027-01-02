@@ -316,3 +316,8 @@ two-column view groups golfers by tier, labels starters and captains, and
 lets managers focus on shared or different picks. It shows posted golfer
 points and team totals when available. League opponents' picks remain
 hidden until first tee.
+
+Practice standings show R1 through R4, finish bonus and total without opening
+individual rows. Unrevealed rounds and bonuses show a dash. Hover on a total
+to see the round score breakdown and the captain points already included.
+Opening a row exposes the same breakdown for touch and keyboard users.
