@@ -28,7 +28,8 @@ def respond(route):
         "seasons/2099": {"events": [], "boards": [
             [{"rank": 1, "manager": 4, "played": 3, "total": 67.5}],
             [{"rank": 1, "manager": 4, "played": 3, "dropped": 10, "total": 57.5}], [], []]},
-        "team/7": {"season": 2099, "segment": 1, "otherStarts": {"3": 3, "two": 2},
+        "team/7": {"season": 2099, "segment": 1, "otherStarts": {"3": 3, "two": 2, "4": 2},
+                   "remainingEvents": [{"id": 8, "name": "Segment Finale"}],
                    "thisEvent": ["two"], "roster": [], "starters": [], "version": 0, "revision": 1,
                    "round": 1, "teamId": 9, "locked": [], "rosterLocked": False},
         "me": {"ok": True},
@@ -97,6 +98,10 @@ with sync_playwright() as pw:
     for tier, names in [("A", ["First", "Pick 3"]), ("B", ["Second", "Pick 4", "Pick 5", "Pick 6"]),
                         ("C", ["Pick 7", "Pick 8"])]:
         expect(dialog.get_by_role("tab", name="Tier " + tier, exact=True)).to_have_attribute("aria-selected", "true")
+        if tier == "B":
+            expect(dialog.get_by_role("row").filter(has_text="Pick 4")).to_contain_text("Last start")
+            expect(dialog.get_by_role("row").filter(has_text="Second")).not_to_contain_text("Last start")
+            expect(dialog.get_by_text("Segment Finale", exact=True)).to_be_visible()
         for name in names:
             dialog.get_by_role("button", name="Select " + name, exact=True).click()
     expect(dialog.get_by_role("heading", name="Review lineup")).to_be_focused()

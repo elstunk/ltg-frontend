@@ -32,6 +32,22 @@ function DroughtLegend() {
   </div>;
 }
 
+export function SalmonWatch({ career, longest }) {
+  if (!career?.active) return null;
+  const streak = career.lastTournamentWin;
+  return <section className="yard-check salmon-watch" style={droughtTone(streak)}>
+    <h3>Salmon Watch</h3>
+    <dl>
+      <div><dt>Since last win</dt><dd>{amount(streak)}{Number.isFinite(streak) && " events"}</dd></div>
+      <div><dt>Until salmon</dt><dd>{!Number.isFinite(streak) ? "—" :
+        streak >= salmonThreshold ? "Turned salmon" : `${salmonThreshold-streak} events`}</dd></div>
+      {longest && <div><dt>Longest active drought</dt>
+        <dd>{longest.team} · {amount(longest.lastTournamentWin)} events</dd></div>}
+    </dl>
+    {streak === 0 && <p>Back in the green.</p>}
+  </section>;
+}
+
 export function CareerStats({ career }) {
   const data = [
     ["Tournaments",amount(career.tournaments)], ["Wins",amount(career.tournamentWins)],

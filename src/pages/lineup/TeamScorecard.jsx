@@ -32,7 +32,7 @@ function CardStats({ stats }) {
   </div>;
 }
 
-export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }) {
+export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, remainingEvents }) {
   const dialog = useRef(null);
   const profileHeading = useRef(null);
   const title = useRef(null);
@@ -153,6 +153,12 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
       </select></label>
     </div>
     {shown.length ? <>
+    {shown.some(golfer => golfer.lastStart) && <details className="start-lookahead" open>
+      <summary>Start budget{remainingEvents?.length ? ` · ${remainingEvents.length} more in this segment` : ""}</summary>
+      <p>Picking a golfer marked <strong>Last start</strong> into this starter spot uses their third start for the segment.</p>
+      {remainingEvents?.length > 0 ? <ul>{remainingEvents.map(event => <li key={event.id}>{event.name}</li>)}</ul> :
+        remainingEvents && <p>No later league events are scheduled in this segment.</p>}
+    </details>}
     <div className="lineup-stat-toggle">
       <button type="button" className="ltg-compact" aria-controls="lineup-player-table"
         onClick={() => setShowStats(value => !value)}>{showStats ? "Quick picks" : "Show all stats"}</button>
@@ -174,6 +180,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
               onClick={() => setProfileId(golfer.id)}>{golfer.name}</button>
             {golfer.onRoster && <small>On your roster</small>}
             {golfer.availability && <small>{golfer.availability}</small>}
+            {golfer.lastStart && <small className="last-start-label">Last start</small>}
             <span className="lineup-row-preview" aria-hidden="true">
               <strong>{golfer.name}</strong>
               {golfer.detail && <small>{golfer.detail}</small>}

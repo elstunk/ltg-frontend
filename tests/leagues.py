@@ -68,6 +68,7 @@ finance = {"buyInCents": 25000, "awards": [{"name": "Most Wins", "cents": 5000}]
                            {"espnId": "222", "name": "New Open", "segment": 2, "valueCents": None}]}
 team = {"name": "The Rams", "own": True, "hasHistory": True,
         "historicalResults": [historical[1], *career_wins],
+        "longestActiveDrought": archive["teams"][1],
         "career": {**career, "snapshotDate": archive["snapshotDate"]}, "entries": [{
     "id": 14, "name": "Practice Open", "season": 2099, "segment": 1, "final": True,
     "points": 72.5, "captain": "Tiger Woods",
@@ -119,6 +120,10 @@ def respond(route):
             league_url + "/messages": {"posts": round_posts if "round" in query else messages,"before": None},
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
+        replies["/team/14/cut-check"] = {"cutCheck": {"round": 3, "complete": False,
+            "names": {"missed": "Friday Golfer", "in": "Weekend Golfer"},
+            "cuts": [{"id": "missed", "afterRound": 2, "starter": False, "options": [],
+                      "protection": {"round": 3, "outgoing": "missed", "incoming": "in"}}]}}
         replies["/tournament/16/research"] = {"field_only":True,"meta":{"name":"Lumber Yard Invitational","status":"upcoming"},"player_form":[]}
         replies[yardage_path] = yardage
         replies[yardage_path.replace("/4/","/2/")] = {**yardage,"editable":False,"scored":True,
@@ -334,6 +339,8 @@ with sync_playwright() as pw:
     expect(page.get_by_text("Tiger Woods", exact=True)).to_have_count(0)
     expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("12.5")
     expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("142.5")
+    expect(page.locator(".salmon-watch")).to_contain_text("Back in the green.")
+    expect(page.locator(".salmon-watch")).to_contain_text("Pending Club · 71 events")
     season = page.get_by_label("Archived season")
     wins = page.locator(".archive-win-list li")
     names = wins.locator("div > strong")
@@ -460,6 +467,9 @@ with sync_playwright() as pw:
     expect(projection.get_by_role("listitem").first).to_contain_text("60 pts")
     expect(projection.get_by_role("listitem").last).to_contain_text("53 pts")
     view("Scores")
+    chase = page.get_by_role("region", name="Sunday Chase")
+    expect(chase).to_contain_text("12 pts ahead of Fairway Crew")
+    expect(chase).to_contain_text("1/1 shared Round 4 starters")
     page.locator(".tournament-checkin summary").first.click()
     page.get_by_label("Rival to follow").select_option("24")
     expect(page.get_by_role("region", name="Tournament check-in")).to_contain_text("12 pts ahead")
@@ -498,6 +508,9 @@ with sync_playwright() as pw:
     league["events"][0].update({"status":"live","final":False,"startsAt":"2026-12-29T16:00:00Z"})
     page.goto(base + league_url)
     live = page.get_by_role("region", name="Tournament in progress")
+    cut = page.get_by_role("region", name="Friday Cut Check")
+    expect(cut).to_contain_text("Cut protection brought in Weekend Golfer for Round 3")
+    expect(cut.get_by_role("link", name="Open your lineup")).to_have_attribute("href", "/lineup/14#friday-cut-check")
     expect(live.get_by_role("link", name="Manage lineup")).to_have_attribute("href", "/lineup/14")
     live.get_by_role("link", name="Check scores").click()
     expect(page.get_by_role("group", name="Tournament views").get_by_role("button", name="Scores")).to_have_attribute("aria-pressed", "true")

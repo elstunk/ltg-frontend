@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useLocation, useParams, Link } from "react-router-dom";
 
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 import { SlotPicker } from "./TeamScorecard.jsx";
 import LineupSheet from "./LineupSheet.jsx";
+import FridayCutCheck from "./FridayCutCheck.jsx";
 import PageHeader, { TournamentNav } from "../PageHeader.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
@@ -83,7 +84,12 @@ function Roster({ id, data }) {
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(Date.now);
   const [fieldUpdate, setFieldUpdate] = useState(null);
+  const { hash } = useLocation();
   const finished = data.meta?.status === "completed";
+  const report = (fieldUpdate ?? team)?.cutCheck;
+  useEffect(() => {
+    if (report && hash === "#friday-cut-check") document.getElementById("friday-cut-check")?.scrollIntoView();
+  }, [Boolean(report), hash]);
   useEffect(() => {
     if (!team || finished) return;
     const controller = new AbortController();
@@ -155,9 +161,11 @@ function Roster({ id, data }) {
   const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   const exhausted = pid => team?.otherStarts?.[pid] >= 3;
+  const lastStart = pid => team?.otherStarts?.[pid] === 2 && !team.thisEvent?.includes(pid);
   const scoresById = new Map(scores.map(row => [row.id,row]));
   function slotChoices({ tier }) {
     const players = groups.find(group => group.tier === tier).players;
+    const starterOpen = count(players,starters) < limits[tier] / 2;
     return players.map(player => {
       const id = player.player_id;
       const onRoster = roster.includes(id);
@@ -166,10 +174,12 @@ function Roster({ id, data }) {
       const availability = [status(player), locked(player) && "Tee locked",
         exhausted(id) && "Bench only"].filter(Boolean).join(" · ");
       const detail = [availability, tee && "Tee time · " + tee].filter(Boolean).join(" · ");
+      const canPick = editable && !frozen && !onRoster && count(players,roster) < limits[tier] &&
+        !locked(player) && !status(player);
       return {
         id, name:player.name, detail, availability, stats:statsFor(player), onRoster,
-        canPick:editable && !frozen && !onRoster && count(players,roster) < limits[tier] &&
-          !locked(player) && !status(player),
+        canPick,
+        lastStart:canPick && starterOpen && lastStart(id),
         canRemove:onRoster && canRemove(player),
         hasTeamHistory:Boolean(localStorage.getItem("ltg_session")),
         starts:team?.season ? used(id) : null,
@@ -214,6 +224,12 @@ function Roster({ id, data }) {
       [...starters,incoming.player_id];
     setDraft({...draft, roster:nextRoster, starters:nextStarters});
     setMessage(outgoing ? `${incoming.name} starts. ${outgoing.name} moves to the bench.` : incoming.name + " starts.");
+  }
+  function cutSwap(incomingId, outgoingId) {
+    const {players} = groups.find(group => group.players.some(p => p.player_id === outgoingId)) ?? {};
+    const incoming = players?.find(p => p.player_id === incomingId);
+    const outgoing = players?.find(p => p.player_id === outgoingId);
+    return incoming && outgoing && canStart(incoming,outgoing,players) ? {incoming,outgoing,players} : null;
   }
   async function join() {
     setBusy(true);
@@ -272,7 +288,8 @@ function Roster({ id, data }) {
     if (!team?.season) return "";
     const id = player.player_id;
     return `${used(id)}/3 used or reserved · ${Math.max(0,3-used(id))} left` +
-      (exhausted(id) ? " · Bench only" : team.thisEvent?.includes(id) ? " · This event included" : "");
+      (exhausted(id) ? " · Bench only" : team.thisEvent?.includes(id) ? " · This event included" :
+        lastStart(id) ? " · Starting uses your last start" : "");
   };
   const sheet = {
     groups, limits, roster, starters, captain, captainEditable:editable && !frozen,
@@ -347,19 +364,20 @@ function Roster({ id, data }) {
       </label>}
       </fieldset>
     </details>}
-    {team?.cutSwaps?.length > 0 && <ul className="lineup-cut-log" aria-label="Automatic cut swaps">
-      {team.cutSwaps.map(({round,incoming,outgoing}) => <li key={round + ":" + outgoing}>
-        Round {round} · {nameFor(incoming)} replaced {nameFor(outgoing)} after the cut.
-      </li>)}
-    </ul>}
     {fieldUpdate && <div className="lineup-alert" role="alert">
       Lineup or golfer status changed. Refresh before saving.
       <button onClick={() => location.reload()}>Refresh lineup</button>
     </div>}
-    {team && groups.some(({players}) => players.some(p => roster.includes(p.player_id) && status(p))) &&
+    <FridayCutCheck report={report} now={now} savedStarters={golferStatus?.starters}
+      draftStarters={fieldUpdate ? undefined : starters} canSwap={cutSwap}
+      onSwap={(incomingId,outgoingId) => {
+        const swap = cutSwap(incomingId,outgoingId);
+        if (swap) changeStarter(swap.incoming,swap.outgoing,swap.players);
+      }} />
+    {team && groups.some(({players}) => players.some(p => roster.includes(p.player_id) && status(p) === "Withdrawn")) &&
       <section className="lineup-alert" aria-labelledby="golfer-status-heading">
         <h2 id="golfer-status-heading">Cut Desk</h2>
-        {groups.flatMap(({players}) => players.filter(p => roster.includes(p.player_id) && status(p)).map(p => {
+        {groups.flatMap(({players}) => players.filter(p => roster.includes(p.player_id) && status(p) === "Withdrawn").map(p => {
           const options = replacements(p, players);
           return <div key={p.player_id} className="lineup-alert-golfer">
             <strong>{p.name} · {status(p)}</strong>
@@ -388,6 +406,7 @@ function Roster({ id, data }) {
     {!picking && !finished && actions}
     {picking && <SlotPicker initialSlot={{tier:firstTier}} roster={card}
       choices={slotChoices} pick={pickSlot} close={() => setPicking(false)}
+      remainingEvents={team?.remainingEvents}
       guided={{quota:limits, remove, busy, review:<>
         <p>Set your starters and choose a captain. The captain earns 1.25× points.</p>
         <LineupSheet {...sheet} />

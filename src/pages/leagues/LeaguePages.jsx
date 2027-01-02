@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useId, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
-import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
+import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings, SalmonWatch } from "./LeagueArchive.jsx";
+import FridayCutCheck from "../lineup/FridayCutCheck.jsx";
+import SundayChase from "./SundayChase.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
 import ScoringTrials from "./ScoringTrials.jsx";
@@ -252,6 +254,7 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
         <div><dt>Total</dt><dd>{points(own.total)}</dd></div>
       </dl>
     </section>}
+    <SundayChase data={data} teams={teams} own={own} comparePath={comparePath} />
     <TournamentPulse data={data} comparePath={comparePath}
       scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
     <div className="league-standing-options scorecard-tools">
@@ -412,6 +415,8 @@ function LeagueOverview({ league, params, setParams }) {
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
   const live = next?.status === "live";
+  const cutResult = useLeagueData(live && next.startsAt ? "/team/"+next.id+"/cut-check" : null);
+  useTournamentPolling(Boolean(live && next.startsAt),cutResult.refresh);
   const latest = league.events.filter(event => event.final).at(-1);
   const featured = next ?? latest;
   const eventView = key => "?" + new URLSearchParams({
@@ -442,6 +447,8 @@ function LeagueOverview({ league, params, setParams }) {
         </>}
       </div>
     </section>}
+    {live && <FridayCutCheck report={cutResult.data?.cutCheck} now={Date.now()}
+      lineupPath={`/lineup/${next.id}#friday-cut-check`} />}
     {!featured && league.has_practice && <section className="league-week" aria-label="Practice replay">
       <div className="league-week-title">
         <p>Warm-up round</p>
@@ -721,12 +728,15 @@ export function ArchivedLeagueTeam() {
   const archive = result.data?.archive;
   const career = /^\d+$/.test(record) ? archive?.teams[Number(record)-1] : null;
   const historicalResults = archive?.results?.filter(row => row.winner === career?.manager);
+  const longest = archive?.teams.filter(row => row.active && Number.isFinite(row.lastTournamentWin))
+    .sort((a,b) => b.lastTournamentWin-a.lastTournamentWin || a.team.localeCompare(b.team))[0];
   return <Frame title={career?.team || "Historical team"} navigation={result.data && <RecordNavigation base={base} />}>
     {!result.data ? <Loading result={result} /> : career ? <>
       <Panel title="Career record">
         <p className="ltg-muted">{career.manager} · Excel snapshot from {archive.snapshotDate}</p>
         {career.memberId && <p><Link to={teamPath(leagueId, career.memberId)}>Current team page</Link></p>}
         <CareerStats career={career} />
+        <SalmonWatch career={career} longest={longest} />
       </Panel>
       {historicalResults?.length > 0 && <ArchivedResults results={historicalResults} Panel={Panel} />}
     </> : <p>This historical team is unavailable.</p>}
@@ -955,6 +965,7 @@ function TeamDetail({ team, base, path, refresh }) {
     {team.career && <Panel title="Career record">
       <p className="ltg-muted">Lumber History · Excel snapshot from {team.career.snapshotDate}</p>
       <CareerStats career={team.career} />
+      <SalmonWatch career={team.career} longest={team.longestActiveDrought} />
     </Panel>}
     {team.historicalResults?.length > 0 && <ArchivedResults results={team.historicalResults} Panel={Panel} />}
     {team.own && <Panel title="Team settings" id="team-settings">

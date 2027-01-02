@@ -824,6 +824,37 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .notebook-heading a { display: inline-flex; align-items: center; min-height: 44px; }
 .notebook-unique { margin-bottom: 9px; }
 .cut-desk-option { display: grid; justify-items: start; gap: 2px; }
+.yard-check {
+  background: var(--ltg-paper);
+  border: 1px solid #d6cbb2;
+  border-inline-start: 4px solid var(--ltg-olive);
+  border-radius: 9px;
+  padding: 12px 14px;
+  margin-block: 12px;
+}
+.yard-check h2, .yard-check h3 { margin: 0; font-size: 1.12rem; }
+.yard-check p { margin: 7px 0; }
+.yard-check-heading { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.yard-check dl { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0 0; }
+.yard-check dl > div { flex: 1 1 125px; }
+.yard-check dt, .cut-check-list small { display: block; font-size: .82rem; }
+.yard-check dd { margin: 0; font-weight: 650; }
+.cut-check-list, .cut-check-options { list-style: none; padding: 0; margin: 0; }
+.cut-check-list > li { border-top: 1px solid #d6cbb2; padding-block: 8px; }
+.cut-check-list > li:first-child { border: 0; }
+.cut-check-options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 5px; }
+.cut-check-options small { margin-top: 2px; }
+.friday-cut-check { scroll-margin-top: 16px; }
+.salmon-watch {
+  --salmon-watch-color: color-mix(in srgb, var(--drought-start, var(--ltg-paper)),
+    var(--drought-end, var(--ltg-paper)) var(--drought-heat, 0%));
+  background: color-mix(in srgb, var(--ltg-paper), var(--salmon-watch-color) 24%);
+  border-inline-start-color: var(--salmon-watch-color);
+}
+.start-lookahead { background: #f6edce; padding: 7px 10px; border-radius: 6px; margin: 8px 0; }
+.start-lookahead summary { font-weight: 650; }
+.start-lookahead p, .start-lookahead ul { margin-block: 4px 0; }
+.lineup-picker-table .last-start-label { color: #684414; font-weight: 700; }
 
 .league-toolkit { margin-bottom: 14px; }
 .league-toolkit > .notebook-fold > summary { font: bold 1.1rem Georgia,serif; }
