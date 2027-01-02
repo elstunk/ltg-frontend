@@ -1,118 +1,106 @@
-import { useState } from "react";
-
-const API_BASE =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, "") ||
-  "https://ltg-backend.onrender.com"; // fallback for local/dev
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { API_BASE } from "../../lib/tournaments.js";
+import PageHeader from "../PageHeader.jsx";
+import { destinationLabel, signInDestination } from "../../lib/sign-in.js";
 
 export default function Login() {
+  const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
-  const [msg, setMsg] = useState(null);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState(null);
+  const [cooldowns, setCooldowns] = useState({});
+  const [now, setNow] = useState(Date.now);
+  const [activeSession, setActiveSession] = useState(false);
+  const receiptHeading = useRef(null);
+  const next = signInDestination(params);
+  const label = destinationLabel(next);
+  const address = receipt ?? email.trim().toLowerCase();
+  const remaining = Math.max(0, Math.ceil(((cooldowns[address] ?? 0) - now) / 1000));
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setMsg(null);
+  useEffect(() => {
+    const token = localStorage.getItem("ltg_session");
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/me`, { headers:{Authorization:`Bearer ${token}`}, signal:controller.signal })
+      .then(response => { if (!controller.signal.aborted) setActiveSession(response.ok); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
-    // super-light validation
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      setMsg({ type: "error", text: "Please enter a valid email." });
-      return;
-    }
+  useEffect(() => {
+    if (!remaining) return;
+    const timer = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(timer);
+  }, [address, remaining, now]);
 
+  useEffect(() => {
+    if (receipt) receiptHeading.current?.focus();
+  }, [receipt]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (sending || (cooldowns[address] ?? 0) > Date.now()) return;
+    setError("");
+    setSending(true);
     try {
-      setSending(true);
-
-      const res = await fetch(`${API_BASE}/api/auth/request-link`, {
+      const response = await fetch(`${API_BASE}/api/auth/request-link`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email:address, event:params.get("event") ?? undefined, next }),
       });
-
-      if (!res.ok) {
-        // try to surface server message if present
-        let detail = "";
-        try {
-          const data = await res.json();
-          detail = data?.message || data?.error || "";
-        } catch {}
-        throw new Error(detail || `Request failed (${res.status})`);
+      if (response.status === 429) {
+        setError("Too many requests. Wait a minute before trying again.");
+        return;
       }
-
-      // If your backend returns JSON you can read it here if needed
-      // const data = await res.json();
-
-      // Success: show confirmation and/or redirect to your success page
-      setMsg({
-        type: "success",
-        text: "Magic link sent! Check your email.",
-      });
-
-      // If you want an immediate redirect instead of an on-page message:
-      // window.location.href = "/auth/success";
-    } catch (err) {
-      console.error(err);
-      // Optionally redirect to a dedicated error page:
-      // window.location.href = "/auth/error";
-      setMsg({
-        type: "error",
-        text: err?.message || "Could not send login link. Please try again.",
-      });
+      if (!response.ok) throw new Error("Sign-in link unavailable");
+      const sentAt = Date.now();
+      setNow(sentAt);
+      setCooldowns(previous => ({...previous, [address]:sentAt + 60000}));
+      setReceipt(address);
+    } catch {
+      setError("We couldn’t send a sign-in link. Please try again.");
     } finally {
       setSending(false);
     }
   }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow p-8">
-        <h1 className="text-2xl font-semibold mb-2">Sign in</h1>
-        <p className="text-sm text-slate-500 mb-6">
-          Enter your email and we’ll send you a one-time magic link.
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block">
-            <span className="text-sm text-slate-700">Email</span>
-            <input
-              type="email"
-              className="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoFocus
-            />
+  return <main className="ltg-page login-page">
+    <PageHeader title="Sign in" />
+    <div className="login">
+      {activeSession && <div className="login-resume">
+        <p>You’re already signed in.</p>
+        <Link className="league-compare-action" to={next}>Continue to {label}</Link>
+      </div>}
+      {receipt ? <>
+        <h2 ref={receiptHeading} tabIndex={-1}>Check your email</h2>
+        <p role="status">If <strong>{receipt}</strong> can access the league, we sent a sign-in link. Check your inbox and spam folder.</p>
+        <p>Open the link to continue to {label}.</p>
+        <form className="login-receipt-actions" onSubmit={handleSubmit}>
+          <button type="submit" disabled={sending || remaining > 0}>
+            {sending ? "Sending…" : remaining ? `Resend in ${remaining}s` : "Resend sign-in link"}
+          </button>
+          <button type="button" className="login-edit-email" disabled={sending} onClick={() => {
+            setReceipt(null);
+            setError("");
+            setNow(Date.now());
+          }}>Change email</button>
+        </form>
+      </> : <>
+        <p>Use your league email for a one-time link to {label}.</p>
+        <form onSubmit={handleSubmit}>
+          <label>Email
+            <input type="email" autoComplete="email" value={email} disabled={sending}
+              autoFocus={Object.keys(cooldowns).length > 0}
+              onChange={event => { setEmail(event.target.value); setNow(Date.now()); }} required />
           </label>
-
-          <button
-            type="submit"
-            disabled={sending}
-            className={`w-full rounded-lg px-4 py-2 text-white ${
-              sending ? "bg-slate-400" : "bg-black hover:opacity-90"
-            }`}
-          >
-            {sending ? "Sending…" : "Email me a login link"}
+          <button type="submit" disabled={sending || remaining > 0}>
+            {sending ? "Sending…" : remaining ? `Send another link in ${remaining}s` : "Send sign-in link"}
           </button>
         </form>
-
-        {msg && (
-          <div
-            className={`mt-4 rounded-lg px-3 py-2 text-sm ${
-              msg.type === "success"
-                ? "bg-green-50 text-green-700"
-                : "bg-red-50 text-red-700"
-            }`}
-          >
-            {msg.text}
-          </div>
-        )}
-
-        <div className="mt-6 text-center">
-          <a href="/" className="text-sm text-slate-500 hover:underline">
-            ← Back to home
-          </a>
-        </div>
-      </div>
+      </>}
+      {error && <p className="page-alert" role="alert">{error}</p>}
     </div>
-  );
+  </main>;
 }

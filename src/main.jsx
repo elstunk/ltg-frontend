@@ -3,218 +3,251 @@ import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   RouterProvider,
+  Link,
+  Navigate,
+  useParams,
   useNavigate,
-  useSearchParams,
+
 } from "react-router-dom";
 
 import "./index.css";
+import Login from "./pages/auth/Login.jsx";
 
 // External pages as separate files
 import ResearchPage from "./pages/research/ResearchPage.jsx";
+import Season from "./pages/Season.jsx";
 import LineupBuilder from "./pages/lineup/LineupBuilder.jsx";
 import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
-/** SINGLE source of truth for the backend URL */
-const API_BASE = (import.meta.env.VITE_API_URL || "https://ltg-backend.onrender.com").replace(/\/+$/, "");
+import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
+import { signInDestination } from "./lib/sign-in.js";
+
+import { ArchivedLeagueTeam, LeagueCompare, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueTeam, LeaguesPage }
+  from "./pages/leagues/LeaguePages.jsx";
+import RulesPage from "./pages/RulesPage.jsx";
+import StatStrip from "./pages/StatStrip.jsx";
+import GolfNews from "./pages/GolfNews.jsx";
+import PageHeader, { formatEventDate } from "./pages/PageHeader.jsx";
 
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
  * ---------------------------------------------------- */
 function HomePage() {
   const nav = useNavigate();
-  const [id, setId] = React.useState("demo");
+  const [signedIn, setSignedIn] = React.useState(false);
+  React.useEffect(() => {
+    const token = localStorage.getItem("ltg_session");
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/me`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal
+    }).then(res => {
+      if (controller.signal.aborted) return;
+      if (res.status === 401) localStorage.removeItem("ltg_session");
+      setSignedIn(res.ok);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  async function logout() {
+    const token = localStorage.getItem("ltg_session");
+    localStorage.removeItem("ltg_session");
+    setSignedIn(false);
+    const res = await fetch(`${API_BASE}/api/auth/logout`, {
+      method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}
+    }).catch(() => null);
+    if (!res?.ok) {
+      setErr("Signed out here. Server logout could not be confirmed.");
+      return;
+    }
+    const result = await res.json().catch(() => null);
+    if (result?.redirectToLogin) nav("/auth/login", { replace: true });
+  }
+
+  const [id, setId] = React.useState("");
   const [list, setList] = React.useState([]);
   const [featured, setFeatured] = React.useState(null);
   const [err, setErr] = React.useState("");
+  const [loadError, setLoadError] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
+  const [attempt, setAttempt] = React.useState(0);
+  const [query,setQuery] = React.useState("");
+  const [eventStatus,setEventStatus] = React.useState("");
+  const [page,setPage] = React.useState(0);
+  const pageSize = 12;
+  const shown = list.filter(event => (!eventStatus || event.status === eventStatus) &&
+    `${event.name} ${event.tour} ${event.date}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const pageIndex = Math.min(page,Math.max(0,Math.ceil(shown.length / pageSize) - 1));
 
   React.useEffect(() => {
-    const url = `${API_BASE}/api/tournaments`;
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setLoadError("Tournament request timed out. Please try again.");
+      setLoading(false);
+    }, 60000);
+    setLoading(true);
+    setLoadError("");
+    setList([]);
+    setFeatured(null);
+    fetch(`${API_BASE}/api/tournaments`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
-        if (Array.isArray(data?.tournaments) && data.tournaments.length) {
-          setList(data.tournaments);
-          const f = data.tournaments.find((t) => t.featured) || data.tournaments[0];
-          setFeatured(f);
-        } else {
-          setFeatured({ id: "demo", name: "Demo Event", tour: "PGA", date: "This Week", field_strength: 72 });
-        }
+        const tournaments = tournamentsFrom(data);
+        if (controller.signal.aborted) return;
+        setList(tournaments);
+        setFeatured(tournaments.find(t => t.status === "live") ?? tournaments.find(t => t.featured) ??
+          tournaments.find(t => t.status === "upcoming") ?? tournaments[0] ?? null);
       })
       .catch(() => {
-        setFeatured({ id: "demo", name: "Demo Event", tour: "PGA", date: "This Week", field_strength: 72 });
+        if (!controller.signal.aborted) setLoadError("Unable to load tournaments. Please try again.");
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (!controller.signal.aborted) setLoading(false);
       });
-  }, []);
-
-  function tidOf(t) { return t?.id || t?.slug || ""; }
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [attempt]);
 
   function go(e) {
     e.preventDefault();
     const val = id.trim();
-    if (!val) return setErr("Enter a tournament ID");
+    if (!val || val === "." || val === "..") return setErr("Enter a tournament ID");
+    setErr("");
     nav(`/research/${encodeURIComponent(val)}`);
   }
 
-  return (
-    <div style={styles.wrap}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>🏌️‍♂️ The Lumber Yard</h1>
-        <div style={styles.subtitle}>Pick a tournament to research.</div>
-      </header>
-
-      {featured && (
-        <button
-          className="tourney-card featured"
-          style={styles.featuredCard}
-          onClick={() => nav(`/research/${encodeURIComponent(tidOf(featured))}`)}
-        >
-          <div>
-            <div style={styles.badge}>{featured.tour || "PGA"}</div>
-            <h2 style={styles.featuredTitle}>{featured.name || "Featured Tournament"}</h2>
-            <div style={styles.featuredMeta}>
-              <span>{featured.date || "Soon"}</span>
-              {featured.field_strength != null && (
-                <>
-                  <span style={{ opacity: 0.7 }}>•</span>
-                  <span>Field {featured.field_strength}</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div>
-            <div style={styles.cta}>Open Research →</div>
-          </div>
-        </button>
-      )}
-
-      <form onSubmit={go} style={styles.form}>
-        <input
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-          placeholder="e.g. demo or 2025-pebble-beach"
-          style={styles.input}
-        />
-        <button type="submit" style={styles.button}>Open</button>
-      </form>
-      {err && <div style={styles.error}>{err}</div>}
-
-      <div style={styles.quickRow}>
-        <button
-          type="button"
-          className="tourney-chip"
-          style={styles.quickButton}
-          onClick={() => setId("demo")}
-        >
-          demo
-        </button>
+  const featuredPath = featured && encodeURIComponent(featured.id);
+  return <main className="ltg-page yard-home">
+    <PageHeader title="The Lumber Yard" home navigationLabel="The Lumber Yard" navigation={<>
+      <Link to="/leagues">League</Link>
+      <a href="#tournament-directory">Tournaments</a>
+      <Link to="/season">Season standings</Link>
+      <Link to="/rules">Rules</Link>
+      {signedIn ? <button type="button" onClick={logout}>Sign out</button> : <Link to="/auth/login">Sign in</Link>}
+    </>} />
+    {featured && <section className="directory-feature league-tournament-callout" aria-label="Featured tournament">
+      <div>
+        <p className="ltg-muted">{featured.status === "live" ? "In progress" :
+          featured.status === "upcoming" ? "On the tee" : "Featured tournament"}</p>
+        <h2>{featured.name}</h2>
+        <p>{[featured.tour,formatEventDate(featured.start_date ?? featured.date, featured.end_date)].filter(Boolean).join(" · ")}</p>
       </div>
-
-      {!!list.length && (
-        <>
-          <h3 style={styles.sectionTitle}>All Tournaments</h3>
-          <div style={styles.cardGrid}>
-            {list.map((t) => {
-              const tid = tidOf(t);
-              const title = t.name || t.title || tid;
-              return (
-                <div
-                  key={tid}
-                  className="tourney-card"
-                  onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}
-                  style={styles.card}
-                >
-                  <div style={styles.cardHeader}>
-                    <div style={styles.cardTitle}>{title}</div>
-                    {t.tour && <div style={styles.badge}>{t.tour}</div>}
-                  </div>
-                  {t.date && <div style={styles.cardDate}>{t.date}</div>}
-                  {t.field_strength != null && (
-                    <div style={styles.cardMetric}>Field: {t.field_strength}</div>
-                  )}
-                  <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); nav(`/leaderboard/${encodeURIComponent(tid)}`); }}
-                      style={styles.smallBtn}
-                    >
-                      Leaderboard
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); nav(`/lineup/${encodeURIComponent(tid)}`); }}
-                      style={styles.smallBtn}
-                    >
-                      Build lineup
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+      <button type="button" className="tourney-card featured league-primary"
+        onClick={() => nav(`/research/${featuredPath}`)}>View tournament</button>
+    </section>}
+    <section className="league-panel directory-panel" id="tournament-directory">
+      <h2>Tournament research</h2>
+      <div className="league-panel-body">
+        {loading && <p role="status">Loading tournaments…</p>}
+        {loadError && <div role="alert" className="page-alert">{loadError} <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>}
+        {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
+        {!!list.length && <>
+          <div className="board-controls tournament-directory-controls">
+            <label>Search tournaments<input type="search" value={query} onChange={e => {
+              setQuery(e.target.value); setPage(0);
+            }} /></label>
+            <label>Status<select value={eventStatus} onChange={e => { setEventStatus(e.target.value); setPage(0); }}>
+              <option value="">All events</option><option value="upcoming">Upcoming</option>
+              <option value="live">Live</option><option value="completed">Completed</option>
+            </select></label>
           </div>
-        </>
-      )}
-    </div>
-  );
+          {shown.length ? <ul className="directory-list" aria-label="Tournament directory">
+            {shown.slice(pageIndex * pageSize,(pageIndex + 1) * pageSize).map(event => {
+            const key = encodeURIComponent(event.id);
+            const status = event.completed ? "Completed" : event.status === "live" ? "Live" :
+              event.status === "upcoming" ? "Upcoming" : "";
+            return <li key={event.id} className="tourney-card" data-live={status === "Live"}>
+              <div className="directory-event">
+                <Link to={`/research/${key}`}>{event.name || event.title || event.id}</Link>
+                <small>{[event.tour,formatEventDate(event.start_date ?? event.date,event.end_date)].filter(Boolean).join(" · ")}</small>
+              </div>
+              {status && <span className="directory-status">{status}</span>}
+              <div className="directory-actions">
+                <button className="ltg-compact" onClick={() => nav(`/leaderboard/${key}`)}>Leaderboard</button>
+                {!event.completed && <button className="ltg-compact directory-lineup" onClick={() => nav(`/lineup/${key}`)}>Build lineup</button>}
+              </div>
+            </li>;
+          })}</ul> : <p>No tournaments match your filters.</p>}
+          {shown.length > pageSize && <nav className="directory-pages" aria-label="Tournament pages">
+            <button type="button" className="ltg-compact" disabled={pageIndex === 0} onClick={() => setPage(pageIndex - 1)}>Previous</button>
+            <span aria-live="polite">{pageIndex * pageSize + 1}–{Math.min(shown.length,(pageIndex + 1) * pageSize)} of {shown.length}</span>
+            <button type="button" className="ltg-compact" disabled={(pageIndex + 1) * pageSize >= shown.length}
+              onClick={() => setPage(pageIndex + 1)}>Next</button>
+          </nav>}
+        </>}
+        <details className="directory-advanced">
+          <summary>Open by tournament ID</summary>
+          <form onSubmit={go} className="directory-id-form">
+            <label>Tournament ID<input value={id} onChange={e => { setId(e.target.value); setErr(""); }} /></label>
+            <button type="submit" className="ltg-compact">Open</button>
+          </form>
+        </details>
+        {err && <p role="alert" className="page-alert">{err}</p>}
+      </div>
+    </section>
+    {list.length > 0 && <StatStrip label="Tournament directory statistics" stats={[
+      ["Tournaments",list.length],["Upcoming",list.filter(event => event.status === "upcoming").length],
+      ["Live",list.filter(event => event.status === "live").length],["Completed",list.filter(event => event.completed).length]
+    ]} />}
+    <GolfNews />
+  </main>;
+
 }
 
 /* -----------------------------------------
  * Verify page (magic-link token verification)
  * ----------------------------------------- */
 function Verify() {
-  const [params] = useSearchParams();
   const nav = useNavigate();
   const [status, setStatus] = React.useState("loading");
-
+  const pending = React.useRef(null);
+  const destination = React.useRef("/leagues");
   React.useEffect(() => {
-    const token = params.get("token");
-    if (!token) { setStatus("missing"); return; }
+    if (!pending.current) {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      destination.current = signInDestination(fragment);
+      const token = fragment.get("token")
+        || new URLSearchParams(location.search).get("token");
+      history.replaceState(history.state, "", location.pathname);
+      if (!token) { setStatus("missing"); return; }
+      pending.current = fetch(`${API_BASE}/api/auth/verify-link`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      }).then(async res => res.ok ? res.json() : null);
+    }
+    let active = true;
+    pending.current.then(data => {
+      if (!active) return;
+      if (!data?.ok || typeof data.token !== "string" || !data.token) return setStatus("invalid");
+      localStorage.setItem("ltg_session", data.token);
+      nav(destination.current, { replace: true });
+    }).catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
+  }, [nav]);
 
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/auth/verify-link?token=${encodeURIComponent(token)}`);
-        if (!res.ok) throw new Error("invalid");
-        const data = await res.json();
-        if (data?.ok) {
-          setStatus("success");
-          if (data.token) localStorage.setItem("ltg_session", data.token);
-          setTimeout(() => nav("/"), 2500);
-        } else {
-          setStatus("invalid");
-        }
-      } catch {
-        setStatus("error");
-      }
-    })();
-  }, [params, nav]);
-
-  const ui = {
-    loading: <Card title="Verifying your link…">Please wait a moment.</Card>,
-    success: <Card title="✅ Success!">You’re now signed in. Redirecting…</Card>,
-    invalid: <Card title="⚠️ Invalid link">This sign-in link is no longer valid or already used.</Card>,
-    missing: <Card title="❌ Missing token">Your link seems incomplete. Try requesting a new one.</Card>,
-    error:   <Card title="❌ Something went wrong">We couldn’t verify your link. Please try again later.</Card>,
+  const copy = {
+    loading: ["Verifying your link", "This may take a moment."],
+    invalid: ["Sign-in link expired or already used", "Request a new link to continue."],
+    missing: ["Sign-in link incomplete", "Open the complete link from your email or request a new one."],
+    error: ["Sign-in link unavailable", "We couldn’t verify your link. Request a new one and try again."],
   };
+  const [title, description] = copy[status];
   return (
-    <div style={styles.centerWrap}>
-      <h1 style={{ marginBottom: 16 }}>The Lumber Yard</h1>
-      {ui[status] || ui.error}
-    </div>
-  );
-}
-
-function Card({ title, children }) {
-  return (
-    <div
-      style={{
-        background: "#fff",
-        border: "1px solid #eee",
-        borderRadius: 12,
-        boxShadow: "0 2px 8px rgba(0,0,0,.05)",
-        padding: 24,
-        textAlign: "center",
-        maxWidth: 420,
-      }}
-    >
-      <h2 style={{ marginTop: 0 }}>{title}</h2>
-      <p>{children}</p>
-    </div>
+    <main className="ltg-page login-page">
+      <PageHeader title={title} />
+      <div className="login">
+        <p role={status === "loading" ? "status" : "alert"}>{description}</p>
+        {status !== "loading" && <Link to={destination.current === "/leagues" ? "/auth/login" :
+          "/auth/login?" + new URLSearchParams({next:destination.current})}>Request a new link</Link>}
+      </div>
+    </main>
   );
 }
 
@@ -223,23 +256,43 @@ function Card({ title, children }) {
  * -------- */
 function NotFound() {
   return (
-    <div style={{ fontFamily: "system-ui, sans-serif", padding: 24 }}>
-      <h1>404</h1>
-      <p>Page not found. <a href="/">Go home</a></p>
-    </div>
+    <main className="ltg-page login-page">
+      <PageHeader title="Page not found" />
+      <div className="login"><Link to="/">Return to The Lumber Yard</Link></div>
+    </main>
   );
 }
 
 /* -------------
  * Router config
  * ------------- */
+function TournamentRoute({ Page }) {
+  const { id } = useParams();
+  return <Page key={id} />;
+}
+
 const router = createBrowserRouter([
-  { path: "/", element: <HomePage /> },
-  { path: "/research/:id", element: <ResearchPage /> },
-  { path: "/research", element: <ResearchPage /> },
+  { path: "/season", element: <Season /> },
+  { path: "/leagues", element: <LeaguesPage /> },
+  { path: "/leagues/new", element: <Navigate to="/leagues" replace /> },
+  { path: "/leagues/:leagueId", element: <LeagueHome /> },
+  { path: "/leagues/:leagueId/history", element: <LeagueHistory /> },
+  { path: "/leagues/:leagueId/history/teams/:record", element: <ArchivedLeagueTeam /> },
+  { path: "/leagues/:leagueId/finance", element: <LeagueFinance /> },
+  { path: "/leagues/:leagueId/rules", element: <LeagueRules /> },
+  { path: "/leagues/:leagueId/practice", element: <LeaguePractice /> },
+  { path: "/leagues/:leagueId/compare", element: <LeagueCompare /> },
+  { path: "/rules", element: <RulesPage /> },
+  { path: "/leagues/:leagueId/settings", element: <LeagueSettings /> },
+  { path: "/leagues/:leagueId/teams/:teamId", element: <LeagueTeam /> },
+  { path: "/", element: <LeaguesPage fallback={<HomePage />} /> },
+  { path: "/tournaments", element: <HomePage /> },
+  { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
+  { path: "/research", element: <Navigate to="/tournaments" replace /> },
+  { path: "/auth/login", element: <Login /> },
   { path: "/auth/verify", element: <Verify /> },
-  { path: "/lineup/:id", element: <LineupBuilder /> },
-  { path: "/leaderboard/:id", element: <Leaderboard /> },   // ✅ NEW
+  { path: "/lineup/:id", element: <TournamentRoute Page={LineupBuilder} /> },
+  { path: "/leaderboard/:id", element: <TournamentRoute Page={Leaderboard} /> },   // ✅ NEW
   { path: "*", element: <NotFound /> },
 ]);
 
@@ -249,48 +302,3 @@ createRoot(document.getElementById("root")).render(
     <RouterProvider router={router} />
   </React.StrictMode>
 );
-
-/* -----------
- * Inline styles
- * ----------- */
-const styles = {
-  wrap: { fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 1060, margin: "0 auto" },
-  header: { marginBottom: 8 },
-  title: { fontSize: 32, fontWeight: 800, margin: 0 },
-  subtitle: { color: "#555", marginTop: 6, marginBottom: 16, fontSize: 16 },
-
-  featuredCard: {
-    width: "100%",
-    display: "grid",
-    gridTemplateColumns: "1fr auto",
-    alignItems: "center",
-    padding: 22,
-    margin: "10px 0 22px",
-    borderRadius: 18,
-    border: "1px solid #ececec",
-    background: "linear-gradient(135deg, #2a5cff 0%, #111 100%)",
-    color: "white",
-    textAlign: "left",
-  },
-  featuredTitle: { margin: "6px 0 2px", fontSize: 26, fontWeight: 800 },
-  featuredMeta: { color: "rgba(255,255,255,.85)", fontSize: 14, display: "flex", gap: 8, alignItems: "center" },
-  badge: { fontSize: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, padding: "2px 8px", background: "rgba(255,255,255,.08)", color: "#fff" },
-  cta: { background: "#fff", color: "#111", padding: "10px 14px", borderRadius: 12, fontWeight: 700, border: "1px solid rgba(0,0,0,.06)" },
-
-  form: { display: "flex", gap: 10, alignItems: "center", margin: "10px 0 14px" },
-  input: { flex: 1, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
-  button: { padding: "12px 18px", borderRadius: 10, border: "1px solid #ddd", background: "#111", color: "#fff", fontWeight: 600, cursor: "pointer" },
-  error: { color: "#b00020", marginBottom: 8 },
-
-  quickRow: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 20 },
-  quickButton: { padding: "6px 12px", border: "1px solid #ddd", borderRadius: 999, background: "#fafafa", cursor: "pointer" },
-
-  sectionTitle: { fontSize: 18, fontWeight: 700, margin: "6px 0 10px" },
-  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 },
-  card: { background: "#fff", borderRadius: 14, border: "1px solid #eee", boxShadow: "0 1px 3px rgba(0,0,0,0.04)", padding: 16, cursor: "pointer" },
-  smallBtn: { padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#fff", cursor: "pointer", fontSize: 12 },
-  cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline" },
-  cardTitle: { fontSize: 18, fontWeight: 600, color: "#111" },
-
-  centerWrap: { fontFamily: "system-ui, sans-serif", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#fafafa", color: "#111", padding: 20 },
-};
