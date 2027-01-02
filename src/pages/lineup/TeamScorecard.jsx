@@ -163,8 +163,8 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
         remainingEvents && <p>No later league events are scheduled in this segment.</p>}
     </details>}
     <div className="lineup-stat-toggle">
-      <button type="button" className="ltg-compact" aria-controls="lineup-player-table"
-        onClick={() => setShowStats(value => !value)}>{showStats ? "Quick picks" : "Show all stats"}</button>
+      <button type="button" className="ltg-compact" aria-controls="lineup-player-table" aria-pressed={showStats}
+        onClick={() => setShowStats(value => !value)}>All stats</button>
       <small>{showStats ? "Swipe across for more stats." : "Tap a golfer for details."}</small>
     </div>
     <p className="lineup-scroll-hint ltg-muted">Scroll sideways to see all stats.</p>

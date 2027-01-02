@@ -1,6 +1,7 @@
 """Exercise the league UI with disposable API fixtures."""
 import os
 import base64
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlparse
 
@@ -234,15 +235,25 @@ with sync_playwright() as pw:
     expect(tournament_board.get_by_role("listitem").first).to_contain_text("The Rams")
     expect(tournament_board.locator(".team-badge")).to_have_text(["TR","FC"])
     expect(tournament_board.get_by_role("listitem").first).to_contain_text("40 pts")
-    expect(page.get_by_role("region", name="Your tournament card")).to_contain_text("The Rams")
+    your_card = page.get_by_role("region", name="Your tournament card")
+    expect(your_card).to_contain_text("The Rams")
+    expect(your_card).to_contain_text("12 pts ahead of Fairway Crew")
+    expect(your_card.get_by_role("link",name="View matchup")).to_have_attribute("href", re.compile(r"opponent=24"))
+    enlarged_text = page.add_style_tag(content=":root { font-size: 200%; }")
+    assert your_card.evaluate("card => card.scrollWidth <= card.clientWidth")
+    enlarged_text.evaluate("style => style.remove()")
     page.get_by_label("Find a team").fill("fairway")
     expect(tournament_board.get_by_role("listitem")).to_have_count(1)
     expect(tournament_board.get_by_label("Rank 2")).to_be_visible()
     page.get_by_label("Find a team").fill("missing club")
     expect(page.get_by_text("No teams match that search.")).to_be_visible()
     page.get_by_role("button", name="Clear search").click()
+    expect(page.get_by_label("Find a team")).to_be_focused()
     expect(tournament_board.get_by_role("listitem")).to_have_count(2)
-    page.get_by_text("Field at a glance", exact=True).click()
+    field_fold = page.locator(".score-field-fold")
+    expect(field_fold.locator("summary")).to_contain_text("2 lineups")
+    field_fold.locator("summary").focus()
+    field_fold.locator("summary").press("Enter")
     expect(page.get_by_label("League tournament statistics")).to_contain_text("League average")
     expect(tournament_board.locator("li").first.locator("dd")).to_have_text(["10","20","5","5","0"])
     tournament_tab.focus()

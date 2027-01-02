@@ -202,7 +202,11 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .lineup-tier-tabs { display: flex; gap: 4px; padding: 4px; background: var(--ltg-forest); border-radius: 8px; margin-bottom: 10px; }
 .lineup-tier-tabs button { flex: 1; }
 .lineup-tier-tabs [aria-selected="true"] { background: #f7e9bd; border-color: #a08546; font-weight: 800; }
-.lineup-picker-scroll { max-height: min(520px,57dvh); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.lineup-picker-scroll {
+  max-height: min(520px,57dvh); overflow: auto; border: 1px solid var(--line); border-radius: 8px;
+  scroll-padding-block-start: 2.4rem;
+}
+.lineup-picker-scroll :is(th,td) button:focus-visible { outline-offset: -2px; }
 .lineup-picker-table { width: 100%; min-width: 880px; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .lineup-picker-table :is(th, td) { padding: 5px 8px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .lineup-picker-table thead th { position: sticky; top: 0; z-index: 2; background: var(--ltg-forest); color: var(--ltg-paper); font-size: .8rem; }
@@ -824,6 +828,17 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   min-height: 44px; align-content: center; cursor: pointer; font-weight: 750;
 }
 .notebook-fold summary small, .notebook-bench h3 small { color: #435344; font: 500 .8rem system-ui,sans-serif; }
+.score-field-fold > summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .6rem;
+  padding: .35rem 0; list-style: none;
+}
+.score-field-fold > summary::-webkit-details-marker { display: none; }
+.score-field-fold > summary small { margin-inline-start: auto; }
+.score-field-caret {
+  display: inline-block; flex: 0 0 auto;
+  border-block: .34em solid transparent; border-inline-start: .49em solid currentColor;
+}
+.score-field-fold[open] .score-field-caret { transform: rotate(90deg); }
 .notebook-fold h3, .notebook-bench h3, .notebook-heading h3 { margin: 2px 0; font: bold 1.14rem Georgia,serif; }
 .notebook-bench p { margin: 4px 0; }
 .notebook-grid {
@@ -1041,6 +1056,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   color: var(--ltg-paper);
   background: var(--ltg-forest);
 }
+.tournament-scores { container: tournament-scores / inline-size; }
 .your-card {
   display: flex;
   justify-content: space-between;
@@ -1060,6 +1076,17 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .your-card dl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; }
 .your-card dt { font-size: .76rem; }
 .your-card dd { margin: 0; font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.your-card-margin {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  flex: 1 0 100%; gap: .25rem .85rem; padding-block-start: .35rem;
+  border-block-start: 1px solid #dfcd90;
+}
+.your-card-margin a { min-height: 2rem; display: inline-flex; align-items: center; }
+@container tournament-scores (max-width: 25rem) {
+  .your-card { align-items: flex-start; flex-direction: column; }
+  .your-card dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(3.7rem,100%),1fr)); width: 100%; }
+  .your-card-margin { flex: none; width: 100%; }
+}
 .scorecard-tools { margin-block: 10px; }
 .scorecard-tools input { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--ltg-paper); color: var(--ltg-forest); }
 .scorecard-filter-count { margin: 4px 0 8px; font-size: .82rem; }
@@ -1150,11 +1177,14 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
     margin: 0 0 6px;
   }
   .lineup-stat-toggle small { color: #435344; }
+  .ltg-page .lineup-stat-toggle button[aria-pressed="true"] {
+    background: var(--ltg-forest); color: var(--ltg-paper);
+  }
   .lineup-stat-toggle + .lineup-scroll-hint { display: none; }
   .lineup-picker-scroll[data-stats="false"] .lineup-stat-column { display: none; }
   .lineup-picker-scroll[data-stats="false"] .lineup-picker-table { min-width: 0; table-layout: auto; }
   .lineup-picker-scroll[data-stats="false"] th[scope="row"] { width: auto; }
-  .lineup-picker-scroll[data-stats="false"] th[scope="row"] button { overflow-wrap: normal; }
+  .lineup-picker-scroll[data-stats="false"] th[scope="row"] button { white-space: normal; overflow-wrap: anywhere; }
   .lineup-picker-scroll[data-stats="true"] th[scope="row"] { min-width: 110px; }
 }
 

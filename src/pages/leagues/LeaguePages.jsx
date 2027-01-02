@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
@@ -215,7 +215,7 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
         onClick={() => chooseView(key)}>{label}</button>)}
     </div>
     {!data ? <Loading result={result} /> : <>
-      <div hidden={active!=="scores"}>
+      <div className="tournament-scores" hidden={active!=="scores"}>
         {!data.revealed ?
           <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           !teams.length ? <p>No lineups submitted for this tournament.</p> :
@@ -239,9 +239,15 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
 
 function TournamentScorecard({ data, event, league, teams, logos, comparePath }) {
   const [query,setQuery] = useState("");
+  const search = useRef(null);
   const own = teams.find(team => team.id===data.ownTeamId);
   const shown = teams.filter(team => team.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const latest = data.scoredRounds-1;
+  const benchmark = latest >= 0 && Number.isFinite(own?.total) ?
+    teams.find(team => team.id !== own.id && Number.isFinite(team.total)) : null;
+  const gap = benchmark ? own.total-benchmark.total : null;
+  const margin = gap == null ? "" : gap === 0 ? `Level on points with ${benchmark.name}` :
+    `${points(Math.abs(gap))} ${Math.abs(gap) === 1 ? "pt" : "pts"} ${gap > 0 ? "ahead of" : "behind"} ${benchmark.name}`;
   return <>
     {own && <section className="your-card" aria-label="Your tournament card">
       <div className="your-card-team">
@@ -253,18 +259,25 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
         {latest>=0 && <div><dt>Round {data.scoredRounds}</dt><dd>{points(own.daily?.[latest])}</dd></div>}
         <div><dt>Total</dt><dd>{points(own.total)}</dd></div>
       </dl>
+      {benchmark && <div className="your-card-margin">
+        <strong>{margin}</strong>
+        <Link to={comparePath(benchmark.id)}>View matchup</Link>
+      </div>}
     </section>}
     <SundayChase data={data} teams={teams} own={own} comparePath={comparePath} />
     <TournamentPulse data={data} comparePath={comparePath}
       scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
     <div className="league-standing-options scorecard-tools">
-      {teams.length>1 && <label>Find a team<input type="search" value={query}
+      {teams.length>1 && <label>Find a team<input ref={search} type="search" value={query}
         onChange={e => setQuery(e.target.value)} placeholder="Team name" /></label>}
       {teams.length>1 && <Link className="league-compare-action" to={comparePath()}>Compare rosters</Link>}
     </div>
     {latest<0 && <p className="ltg-muted">Waiting for the first round’s scores.</p>}
     {query.trim() && <p className="scorecard-filter-count" role="status">{shown.length} of {teams.length} teams</p>}
-    {!shown.length && <p>No teams match that search. <button type="button" onClick={() => setQuery("")}>Clear search</button></p>}
+    {!shown.length && <p>No teams match that search. <button type="button" onClick={() => {
+      setQuery("");
+      search.current?.focus();
+    }}>Clear search</button></p>}
     <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
       {shown.map(team => {
         const isOwn = team.id === own?.id;
@@ -286,16 +299,18 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
         </li>;
       })}
     </ol>
-    <details className="notebook-fold">
-      <summary>Field at a glance</summary>
-      <StatStrip label="League tournament statistics" stats={[
-        ["Lineups submitted",teams.length],
-        ...(latest>=0 ? [
+    <details className="notebook-fold score-field-fold">
+      <summary>
+        <span className="score-field-caret" aria-hidden="true" />
+        <span>Field at a glance</span>
+        <small>{teams.length} {teams.length === 1 ? "lineup" : "lineups"}</small>
+      </summary>
+      {latest >= 0 ? <StatStrip label="League tournament statistics" stats={[
           ["League best",maximum(teams.map(team => team.total).filter(Number.isFinite))],
           ["League average",average(teams.map(team => team.total).filter(Number.isFinite))],
-          ...(teams.length>1 ? [["Lead over second",teams[0].total-teams[1].total]] : [])
-        ] : [])
-      ]} />
+          ...(Number.isFinite(teams[0]?.total) && Number.isFinite(teams[1]?.total) ?
+            [["Lead over second",teams[0].total-teams[1].total]] : [])
+      ]} /> : <p>Field statistics appear after scores are posted.</p>}
     </details>
   </>;
 }

@@ -40,3 +40,18 @@ and keyboard. Let practice scores and statuses follow the revealed fixture.
 The screenshot layouts guide hierarchy and interaction. LTG uses its own
 branding and authorized data. The references do not define LTG scoring,
 bonus categories, league size, roster size or tee locks.
+
+## Web design reading · January 2027
+
+| Article | Application to the Lumber Yard |
+| --- | --- |
+| [Testing Font Scaling For Accessibility With Figma Variables](https://www.smashingmagazine.com/2026/03/testing-font-scaling-accessibility-figma-variables/) · Mar 24, 2026 | Let golfer names wrap in quick picks and check standings with larger text. |
+| [Rethinking Data Visualisation](https://www.smashingmagazine.com/2026/08/rethinking-data-visualisation-ux-approach-dashboards/) · Aug 26, 2026 | Put the points gap beside the manager's score and link to the matchup that explains it. |
+| [Stop Treating CSS Container Queries Like Traditional Media Queries](https://www.smashingmagazine.com/2026/09/stop-treating-css-container-queries-traditional-media-queries/) · Sep 16, 2026 | Stack the scorecard based on the space in the scores panel, which can be narrower than the browser window. |
+| [Accordion Icons: Which Work Best?](https://www.smashingmagazine.com/2026/10/accordion-icons-which-work-best/) · Oct 23, 2026 | Use a caret and a single clickable heading for the field summary. |
+| [Modern CSS Might Make Your Front-End More Complex](https://www.smashingmagazine.com/2026/11/modern-css-might-make-your-front-end-more-complex/) · Nov 3, 2026 | Give the scorecard container ownership of card layout. Preserve the flexible baseline layout outside the query. |
+| [Modern Web Guidance 1.0](https://developer.chrome.com/blog/modern-web-guidance-v1) · Nov 10, 2026 | Use the native details, summary and button elements for disclosure and toggle behavior. |
+| [Building A Personal Cross-Browser Testing Checklist](https://www.smashingmagazine.com/2026/12/building-personal-cross-browser-testing-checklist/) · Dec 1, 2026 | Turn layout and interaction expectations into repeatable viewport checks. |
+| [Moving Beyond Flat Design To Interactive Experiences](https://www.smashingmagazine.com/2026/12/moving-beyond-flat-design-interactive-experiences/) · Dec 11, 2026 | Reserve the dark filled treatment for the selected stats mode so it communicates a real state change. |
+| [Debugging Mobile Applications On Real Devices](https://www.smashingmagazine.com/2026/12/debugging-mobile-applications-real-devices/) · Dec 15, 2026 | Treat narrow-viewport checks as browser regressions. Real-device behavior requires a device check. |
+| [Manual Vs. Automated Accessibility Testing](https://www.smashingmagazine.com/2026/12/manual-vs-automated-accessibility-testing/) · Dec 29, 2026 | Verify keyboard activation and focus return alongside the automated layout checks. |
