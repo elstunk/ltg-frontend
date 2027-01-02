@@ -20,6 +20,7 @@ import LineupBuilder from "./pages/lineup/LineupBuilder.jsx";
 import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
 import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
+import { safeSignInDestination } from "./lib/sign-in.js";
 
 import { ArchivedLeagueTeam, LeagueCompare, LeagueCreator, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
   from "./pages/leagues/LeaguePages.jsx";
@@ -251,6 +252,7 @@ function Verify() {
       const event = fragment.get("event");
       if (event && /^[1-9][0-9]{0,9}$/.test(event) && Number(event) <= 2147483647)
         destination.current = `/lineup/${event}`;
+      destination.current = safeSignInDestination(fragment.get("next")) ?? destination.current;
       const token = fragment.get("token")
         || new URLSearchParams(location.search).get("token");
       history.replaceState(history.state, "", location.pathname);
@@ -283,7 +285,8 @@ function Verify() {
       <header className="ltg-banner"><Link to="/">The Lumber Yard</Link><h1>{title}</h1></header>
       <div className="login">
         <p role={status === "loading" ? "status" : "alert"}>{description}</p>
-        {status !== "loading" && <Link to="/auth/login">Request a new link</Link>}
+        {status !== "loading" && <Link to={destination.current === "/" ? "/auth/login" :
+          "/auth/login?" + new URLSearchParams({next:destination.current})}>Request a new link</Link>}
       </div>
     </main>
   );

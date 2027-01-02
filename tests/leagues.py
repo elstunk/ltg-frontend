@@ -216,6 +216,7 @@ with sync_playwright() as pw:
 
     page.get_by_role("link", name="League home").click()
     expect(page.get_by_text("Welcome to the league.")).to_be_visible()
+    expect(page.get_by_role("region", name="Next tournament").get_by_role("link", name="Research tournament")).to_be_visible()
     stats = page.get_by_role("region", name="League stats")
     expect(stats.get_by_role("heading", name="Salmon Hall of Fame")).to_be_visible()
     expect(stats.get_by_text("Active streak")).to_be_visible()
@@ -233,6 +234,10 @@ with sync_playwright() as pw:
     page.reload()
     expect(board.get_by_text("Good luck <team>!",exact=True)).to_be_visible()
     page.get_by_role("link", name="My team").click()
+    recent = page.get_by_role("heading", name="Tournament history").locator("..")
+    recent.get_by_text("Practice Open", exact=True).click()
+    expect(recent.get_by_text("42.5 pts", exact=True)).to_be_visible()
+    recent.get_by_text("Practice Open", exact=True).click()
     page.get_by_label("Team logo").set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":logo_bytes})
     expect(page.get_by_role("img",name="Logo preview")).to_be_visible()
     page.get_by_role("button",name="Save team logo").click()

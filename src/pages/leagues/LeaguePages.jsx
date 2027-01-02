@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
@@ -78,7 +78,10 @@ function Panel({ title, children, id }) {
 }
 
 function Loading({ result }) {
-  if (result.error?.status === 401) return <p><Link to="/auth/login">Sign in</Link> to see your leagues.</p>;
+  const location = useLocation();
+  if (result.error?.status === 401) return <p><Link to={"/auth/login?" + new URLSearchParams({
+    next:location.pathname + location.search + location.hash
+  })}>Sign in</Link> to see your leagues.</p>;
   if (result.error) return <p role="alert">{result.error.message} <button type="button" onClick={result.refresh}>Try again</button></p>;
   return <p role="status">Loading league…</p>;
 }
@@ -290,13 +293,20 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
   const {data:badges} = useLeagueData(league.teams.some(team => team.has_logo) ? leaguePath(league.id) + "/team-logos" : null);
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
+  const live = next?.status === "live";
   return <>
-    {!compact && <StatStrip label="League at a glance" stats={[
-      ["Teams",league.teams.length],
-      ["Scheduled events",league.events.length],
-      ["Finalized events",league.events.filter(event => event.final).length],
-      ["Teams scored",league.boards[0].length]
-    ]} />}
+    {next && <section className="league-tournament-callout" aria-label={live ? "Tournament in progress" : "Next tournament"}>
+      <div>
+        <p className="ltg-muted">{live ? "In progress" : "Next tournament"}</p>
+        <h3>{next.name}</h3>
+        {!live && <p>{next.startsAt ? <>Lineup deadline <time dateTime={next.startsAt}>
+          {new Date(next.startsAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
+        </time></> : "Tee times pending"}</p>}
+      </div>
+      <Link to={(next.startsAt ? "/lineup/" : "/research/") + next.id}>
+        {next.startsAt ? live ? "Manage lineup" : "Build lineup" : "Research tournament"}
+      </Link>
+    </section>}
     <div className="league-overview">
       <Panel title="League standings">
         {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} logos={badges?.logos} />
@@ -305,15 +315,6 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
       </Panel>
       <div className="league-side">
         <Panel title="Commissioner’s board"><p className="league-announcement">{league.announcement || "No announcement yet."}</p></Panel>
-        <Panel title={next?.status === "live" ? "On the course" : "Next tournament"}>
-          {next ? <><h3>{next.name}</h3>
-            <p>{next.startsAt ? new Date(next.startsAt).toLocaleString(undefined, { dateStyle:"medium", timeStyle:"short" })
-              : "Tee times pending"}</p>
-            <Link to={next.startsAt ? "/lineup/" + next.id : "/research/" + next.id}>
-              {next.startsAt ? "Build or edit lineup" : "Research tournament"}
-            </Link>
-          </> : <p>No upcoming league event is ready.</p>}
-        </Panel>
         {!compact && league.has_practice && <Panel title="Practice replay">
           <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
           <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
@@ -321,6 +322,12 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
         {!compact && <GolfNews />}
       </div>
     </div>
+    {!compact && <StatStrip label="League at a glance" stats={[
+      ["Teams",league.teams.length],
+      ["Scheduled events",league.events.length],
+      ["Finalized events",league.events.filter(event => event.final).length],
+      ["Teams scored",league.boards[0].length]
+    ]} />}
   </>;
 }
 
@@ -679,19 +686,6 @@ function TeamDetail({ team, base, path, refresh }) {
     action.run(() => leagueApi(path, {method:"PATCH",body})).then(result => { if (result) refresh(); });
   }
   return <>
-    {team.career && <Panel title="Career record">
-      <p className="ltg-muted">Lumber History · Excel snapshot from {team.career.snapshotDate}</p>
-      <CareerStats career={team.career} />
-    </Panel>}
-    {team.historicalResults?.length > 0 && <ArchivedResults results={team.historicalResults} Panel={Panel} />}
-    {team.own && <form className="league-form league-rename" onSubmit={rename}>
-      <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
-      <button disabled={action.busy}>Rename team</button>{action.notice}
-    </form>}
-    {team.own && <TeamLogoEditor save={async logo => {
-      await leagueApi(path + "/logo",{method:"PUT",body:{logo}});
-      refresh();
-    }} />}
     {seasons.length > 1 && <label className="league-season">Season <select value={year} onChange={e => setYear(e.target.value)}>
       <option value="">All seasons</option>{seasons.map(season => <option key={season}>{season}</option>)}
     </select></label>}
@@ -699,6 +693,26 @@ function TeamDetail({ team, base, path, refresh }) {
       <option value="">All segments</option>
       {boardNames.slice(1).map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
     </select></label>}
+    <Panel title="Tournament history">
+      {entries.length ? <div className="golfer-history">{entries.map(entry => {
+        const golferScores = new Map(entry.golferResults.map(score => [score.id,score]));
+        return <details key={entry.id}>
+          <summary><strong>{entry.name}</strong><span>{entry.final ? points(entry.points) + " pts" : "Pending"}</span></summary>
+          <p>Segment {entry.segment}{entry.captain ? " · Captain: " + entry.captain : ""}</p>
+          <ul className="league-list">{entry.roster.map(golfer => {
+            const score = golferScores.get(golfer.id);
+            return <li key={golfer.id}><div>{golfer.name}
+              <small>Tier {golfer.tier}{score && (score.started ? " · Started" : " · Bench")}</small>
+            </div>{score && <strong>{points(score.points)} pts</strong>}</li>;
+          })}</ul>
+          <p><Link to={(entry.final ? "/leaderboard/" : team.own ? "/lineup/" : "/research/") + entry.id}>
+            {entry.final ? "Tournament leaderboard" : team.own ? "View my lineup" : "Tournament research"}
+          </Link></p>
+          <p><Link to={base + "/compare?event=" + entry.id + "&season=" + entry.season}>Compare tournament rosters</Link></p>
+        </details>;
+      })}</div> : <p>{team.entries.length ? "No lineups match these filters." :
+        team.own ? "No saved lineups in your league’s events yet." : "Other teams’ picks appear after first tee."}</p>}
+    </Panel>
     {entries.length > 0 && <Panel title="Team performance">
       <StatStrip label="Team tournament statistics" stats={[
         ["Finalized events",scores.length],["Pending lineups",entries.length-scores.length],
@@ -709,19 +723,21 @@ function TeamDetail({ team, base, path, refresh }) {
       ]} />
     </Panel>}
     <GolferHistory entries={entries} />
-    <Panel title="Tournament history">
-      {entries.length ? <div className="golfer-history">{entries.map(entry => <details key={entry.id}>
-        <summary><strong>{entry.name}</strong><span>{entry.final ? points(entry.points) + " pts" : "Pending"}</span></summary>
-        <p>Segment {entry.segment}{entry.captain ? " · Captain: " + entry.captain : ""}</p>
-        <ul className="league-list">{entry.roster.map(golfer => <li key={golfer.id}>
-          <span>{golfer.name}</span><span>Tier {golfer.tier}</span>
-        </li>)}</ul>
-        <p><Link to={(entry.final ? "/leaderboard/" : team.own ? "/lineup/" : "/research/") + entry.id}>
-          {entry.final ? "Tournament leaderboard" : team.own ? "View my lineup" : "Tournament research"}
-        </Link></p>
-        <p><Link to={base + "/compare?event=" + entry.id + "&season=" + entry.season}>Compare tournament rosters</Link></p>
-      </details>)}</div> : <p>{team.own ? "No saved lineups in your league’s events yet." : "Other teams’ picks appear after first tee."}</p>}
-    </Panel>
+    {team.career && <Panel title="Career record">
+      <p className="ltg-muted">Lumber History · Excel snapshot from {team.career.snapshotDate}</p>
+      <CareerStats career={team.career} />
+    </Panel>}
+    {team.historicalResults?.length > 0 && <ArchivedResults results={team.historicalResults} Panel={Panel} />}
+    {team.own && <Panel title="Team settings">
+      <form className="league-form league-rename" onSubmit={rename}>
+        <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
+        <button disabled={action.busy}>Rename team</button>{action.notice}
+      </form>
+      <TeamLogoEditor save={async logo => {
+        await leagueApi(path + "/logo",{method:"PUT",body:{logo}});
+        refresh();
+      }} />
+    </Panel>}
   </>;
 }
 

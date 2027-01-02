@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
+import { safeSignInDestination } from "../../lib/sign-in.js";
 
 export default function Login() {
   const [params] = useSearchParams();
@@ -16,7 +17,8 @@ export default function Login() {
       const response = await fetch(`${API_BASE}/api/auth/request-link`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), event: params.get("event") ?? undefined }),
+        body: JSON.stringify({ email: email.trim(), event: params.get("event") ?? undefined,
+          next: safeSignInDestination(params.get("next")) ?? undefined }),
       });
       if (!response.ok) throw new Error("Sign-in link unavailable");
       setMessage({ text: "If your email is eligible, we sent you a sign-in link. Check your inbox and spam folder." });

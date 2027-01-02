@@ -297,6 +297,13 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 /* The Lumber Yard's league scorecards */
 .league-page .ltg-banner { margin-bottom: 16px; }
 .league-overview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.league-tournament-callout { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 8px 16px; padding: 12px 14px; margin: 0 0 14px; border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--ltg-gold); border-radius: 8px; background: var(--soft); }
+.league-tournament-callout h3 { margin: 2px 0; font: bold 1.25rem Georgia, serif; }
+.league-tournament-callout p { margin: 0; }
+.league-tournament-callout a { display: inline-flex; align-items: center; min-height: 44px;
+  padding: 0 10px; background: var(--pine); color: white; border-radius: 6px; font-weight: 650; }
 .league-panel { border: 1px solid #d8ccb1; border-radius: 10px; background: var(--ltg-cream); margin-bottom: 16px; overflow: hidden; }
 .league-panel > h2 { background: var(--ltg-forest); color: var(--ltg-cream); margin: 0; padding: 11px 15px; font: bold 1.2rem Georgia, serif; }
 .league-panel-body { padding: 12px 15px; }

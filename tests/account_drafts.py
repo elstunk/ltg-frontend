@@ -1,5 +1,6 @@
 """Browser regressions using local fixtures only. No mail or live requests."""
 import os
+from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright, expect
 
 base = os.getenv("PREVIEW_URL", "http://127.0.0.1:4173")
@@ -7,6 +8,7 @@ players = [{"name": "First", "tier": "A", "player_id": 0},
            {"name": "Second", "tier": "B", "player_id": "two"}]
 key = "ltg_lineup_draft_7"
 requests = []
+sign_in_requests = []
 players += [{"name": "Pick " + str(i), "tier": tier, "player_id": str(i)}
             for i, tier in enumerate("ABBBCC", 3)]
 field = {"player_form": players, "submission_enabled": True}
@@ -16,6 +18,8 @@ errors = []
 def respond(route):
     path = route.request.url.split("/api/")[1]
     requests.append(path)
+    if path == "auth/request-link":
+        sign_in_requests.append(route.request.post_data_json)
     replies = {
         "auth/request-link": {"ok": True},
         "auth/verify-link": {"ok": True, "token": "fixture"},
@@ -47,11 +51,16 @@ with sync_playwright() as pw:
     page.set_default_timeout(5000)
     page.route("**/api/**", respond)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(base + "/auth/login")
+    return_to = "/season?source=invite#standings"
+    page.goto(base + "/auth/login?" + urlencode({"next":return_to}))
     page.get_by_label("Email", exact=True).fill("test@example.invalid")
     page.get_by_role("button").click()
     expect(page.get_by_role("status")).to_contain_text("sent")
-    page.goto(base + "/auth/verify#token=fixture")
+    assert sign_in_requests[-1]["next"] == return_to
+    page.goto(base + "/auth/verify#" + urlencode({"token":"fixture","next":return_to}))
+    expect(page).to_have_url(base + return_to)
+    expect(page.get_by_role("heading", name="Season standings")).to_be_visible()
+    page.get_by_role("link", name="The Lumber Yard").click()
     page.get_by_text("Sign out").click()
     expect(page.get_by_text("Sign in", exact=True)).to_be_visible()
     assert requests.count("auth/verify-link") == 1
