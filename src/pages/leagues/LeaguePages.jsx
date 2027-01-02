@@ -567,7 +567,8 @@ function SettingsForm({ data, base, refresh }) {
     {drive && <Panel title="OneDrive career sync">
       {params.get("onedrive") === "failed" && <p role="alert">OneDrive could not connect. Select the account with Lumber Yard.xlsx and try again.</p>}
       {drive.error && <p role="status">{drive.error}</p>}
-      {drive.syncedAt && <p>Last successful sync {new Date(drive.syncedAt).toLocaleString()}</p>}
+      {drive.checkedAt && <p>Last checked {new Date(drive.checkedAt).toLocaleString()}</p>}
+      {drive.syncedAt && <p>Last successful import {new Date(drive.syncedAt).toLocaleString()}</p>}
       {drive.status === "connected" || drive.status === "retry" ? <p>Connected to Lumber Yard.xlsx. Saved results refresh league history and team stats.</p> :
         <p>Sign in with the personal Microsoft account that owns Lumber Yard.xlsx.</p>}
       <div className="archive-controls">

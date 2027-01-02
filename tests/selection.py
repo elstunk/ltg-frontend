@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         replies = {
+            "/api/me": (401, {}),
             "/api/tournaments": (500, {}),
             "/api/golf/news": (200, {"articles": []}),
             "/api/tournament/a%20%26%20b/research": (404, {}),

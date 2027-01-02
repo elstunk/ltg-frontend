@@ -56,10 +56,13 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   input, select { font-size: 16px !important; min-height: 44px; }
 }
 
-.login { max-width: 390px; margin: 10vh auto; padding: 24px; font-family: system-ui, sans-serif; }
-.login input, .login button { display: block; width: 100%; margin: 10px 0 16px; padding: 12px; border-radius: 10px; border: 1px solid #ddd; }
-.login button { background: #111; color: white; cursor: pointer; }
-.login [role=status] { margin-bottom: 16px; }
+.ltg-page.login-page { max-width: 480px; margin: clamp(16px, 7vh, 64px) auto; }
+.login { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--ltg-cream); }
+.login p { margin: 0 0 16px; }
+.login label { font-weight: 600; }
+.login input, .ltg-page .login button { display: block; width: 100%; min-height: 44px; margin: 6px 0 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
+.ltg-page .login button { background: var(--ltg-forest); color: white; font-weight: 700; }
+.login [role=alert], .login [role=status] { margin-bottom: 0; }
 
 .season { max-width: 760px; padding: 14px; margin: auto; font-family: system-ui, sans-serif; }
 .season nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
@@ -117,6 +120,10 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .ltg-page button:not(:disabled) { cursor: pointer; }
 .ltg-page button:disabled { opacity: .58; }
 .ltg-page button[aria-pressed=true] { background: var(--pine); color: white; }
+@media (prefers-reduced-motion: reduce) {
+  .tourney-card, .tourney-chip { transition: none; }
+  .tourney-card:hover, .tourney-card.featured:hover, .tourney-chip:hover { transform: none; }
+}
 .board-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .board-controls label { display: grid; gap: 5px; font-size: .875rem; }
 .board-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
@@ -358,6 +365,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   border-radius: 0; color: var(--ltg-forest); background: transparent;
 }
 .league-standing-tabs button[aria-selected="true"] { border-color: var(--ltg-gold); background: var(--ltg-paper); font-weight: 800; }
+.ltg-page .league-standing-tabs button { white-space: nowrap; padding-inline: 5px; }
 .league-standing-options { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; }
 .league-standing-options label { flex: 1 1 152px; min-width: 0; display: grid; gap: 4px; }
 .league-standing-options select { min-width: 0; min-height: 44px; padding: 6px; }

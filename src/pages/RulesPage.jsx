@@ -34,14 +34,14 @@ export function GameRules({ league }) {
           <tr><th scope="row">C</th><td>2</td><td>1</td><td>1</td></tr>
         </tbody>
       </table>
-      <p>Weekly win odds set the tiers. The shortest-odds 25% are A, the middle 50% are B, and the longest-odds 25% are C. Tiers lock once released.</p>
+      <p>Weekly win odds set the tiers. The shortest-odds 25% are A, the middle 50% are B, and the longest-odds 25% are C. We round the A and C counts to the nearest whole golfer and put the rest in B. Tiers lock once released.</p>
     </RuleSection>
 
     <RuleSection id="locks" title="Locks and lineup changes">
       <ul>
         <li>Your eight-golfer roster and captain lock when the tournament starts.</li>
-        <li>Your saved starters carry forward. In each round, a golfer locks into their spot at their own tee time. Both golfers must be unlocked for a same-tier swap.</li>
-        <li>For a confirmed pre-start withdrawal, affected managers are notified by email and can replace that golfer with a same-tier golfer. After first tee, changes are limited to the eight golfers on your roster.</li>
+        <li>Your saved starters carry forward. In each round, a golfer locks into their spot at their own tee time. For a same-tier swap, the incoming golfer must be available and unlocked. The outgoing golfer must also be unlocked. You can replace a starter who was cut or withdrew in an earlier round and has no tee time for the current round.</li>
+        <li>If a golfer withdraws before the tournament, you can replace them with another golfer from the same tier. Check your lineup for withdrawal alerts. Once the tournament starts, you can swap starters and bench golfers within your eight-golfer roster.</li>
         <li>Other league members can see your saved roster and captain after the tournament starts.</li>
       </ul>
     </RuleSection>
@@ -52,7 +52,7 @@ export function GameRules({ league }) {
       <p className="rules-example"><strong>When the low is 60</strong><br />A starter shooting 60 scores 20. A 63 scores 14. A 73 scores 0.</p>
       <p>Completed rounds still count after a cut, withdrawal, or disqualification. An unfinished round earns zero. Playoff holes settle the official finish and earn no separate round points.</p>
       <h3>Finish bonuses</h3>
-      <p><strong>1st:</strong> 20 points · <strong>2nd and ties:</strong> 10 · <strong>3rd and ties:</strong> 5</p>
+      <p><strong>1st</strong> earns 20 points. <strong>2nd</strong> earns 10. <strong>3rd</strong> earns 5. Tied golfers receive the bonus for their official finishing place.</p>
       <p>A golfer must start at least once to earn a finish bonus for your team. A prior starter can earn it from the bench on Sunday.</p>
       <h3>Captain and tournament ties</h3>
       <p>One rostered golfer is your captain. Multiply all points they earn, including their finish bonus, by 1.25. Fractional points count.</p>
@@ -71,14 +71,18 @@ export function GameRules({ league }) {
     <RuleSection id="standings" title="Schedule and standings">
       <ul>
         <li>The season is split into three segments. Each segment has its own winner.</li>
-        <li>Segment standings drop one lowest tournament score per manager, even if several scores tie for lowest. Overall standings count every tournament score across all three segments.</li>
+        <li>Standings use finalized tournament scores. Each segment drops one lowest score per manager. If you have one finalized score in a segment, it is the score currently dropped. Overall standings count all your finalized scores across the three segments.</li>
+        <li>You can join midseason. Only tournaments you entered count toward your standings.</li>
         <li>Ties in segment and overall standings share a rank.</li>
         <li>The schedule uses selected PGA TOUR events, including the FedExCup Playoffs. The Zurich Classic and Ryder Cup are excluded. All events use the same scoring.</li>
       </ul>
     </RuleSection>
 
     {leagueExtras && <RuleSection id="league-notes" title="League traditions and buy-in">
-      {league.has_history && <p>A <strong>Turkey</strong> is three consecutive tournament wins. A <strong>Carp</strong> is a full season without a tournament win.</p>}
+      {league.has_history && <>
+        <p>A <strong>Turkey</strong> is three consecutive tournament wins. A <strong>Carp</strong> is a completed season you played from the start without a tournament win. The <strong>Salmon Hall of Fame</strong> tracks the longest winless streaks.</p>
+        <p>The <strong>Power ranking</strong> summarizes recent tournament wins. It gives more weight to recent wins and higher payouts, with 100 as the league benchmark. Tournament and season standings use fantasy points.</p>
+      </>}
       {league.buy_in_cents != null && <p>The buy-in is <strong>{new Intl.NumberFormat("en-US",
         {style:"currency",currency:"USD",maximumFractionDigits:2}).format(league.buy_in_cents / 100).replace(/\.00$/, "")}</strong> per manager.
         See <Link to={`/leagues/${league.id}/finance`}>Finance</Link> for tournament dollar values.</p>}

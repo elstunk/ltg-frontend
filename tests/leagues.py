@@ -117,6 +117,7 @@ def respond(route):
         settings["invitations"].append({"id": 16, "email": body["email"]})
     elif (method, path) == ("POST", league_url + "/onedrive/refresh"):
         settings["oneDrive"]["syncedAt"] = "2026-12-30T12:30:00Z"
+        settings["oneDrive"]["checkedAt"] = "2026-12-30T12:35:00Z"
     elif (method, path) == ("PATCH", league_url + "/tournaments/15"):
         settings["events"][0]["selected"] = body["enabled"]
     elif (method, path) == ("PATCH", league_url + "/finance/draft/111"):
@@ -144,11 +145,11 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"))
     page = browser.new_page(viewport={"width": 320, "height": 900})
     page.set_default_timeout(5000)
-    page.add_init_script("localStorage.setItem('ltg_session', 'fixture')")
     page.route("**/api/**", respond)
     page.on("pageerror", lambda e: errors.append(str(e)))
 
     page.goto(base)
+    expect(page.get_by_role("button", name="Sign out")).to_be_visible()
     expect(page.get_by_role("heading", name="League standings")).to_be_visible()
     expect(page.get_by_role("link", name="Golf headline for the test")).to_be_visible()
     expect(page.get_by_role("link", name="PGA TOUR on X")).to_have_attribute("href","https://x.com/PGATOUR")
@@ -197,7 +198,8 @@ with sync_playwright() as pw:
     drive = page.get_by_role("heading", name="OneDrive career sync").locator("..")
     expect(drive.get_by_role("button", name="Reconnect OneDrive")).to_be_visible()
     drive.get_by_role("button", name="Check for updates").click()
-    expect(drive.get_by_text("Last successful sync", exact=False)).to_be_visible()
+    expect(drive.get_by_text("Last successful import", exact=False)).to_be_visible()
+    expect(drive.get_by_text("Last checked", exact=False)).to_be_visible()
     page.get_by_label("Announcement").fill("Welcome to the league.")
     page.get_by_role("button", name="Save settings").click()
     expect(page.get_by_role("status")).to_have_text("Settings saved.")

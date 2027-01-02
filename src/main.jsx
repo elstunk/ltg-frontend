@@ -35,10 +35,9 @@ function HomePage() {
   const [signedIn, setSignedIn] = React.useState(false);
   React.useEffect(() => {
     const token = localStorage.getItem("ltg_session");
-    if (!token) return;
     const controller = new AbortController();
     fetch(`${API_BASE}/api/me`, {
-      headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
+      headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal
     }).then(res => {
       if (controller.signal.aborted) return;
       if (res.status === 401) localStorage.removeItem("ltg_session");
@@ -52,7 +51,7 @@ function HomePage() {
     localStorage.removeItem("ltg_session");
     setSignedIn(false);
     const res = await fetch(`${API_BASE}/api/auth/logout`, {
-      method: "POST", headers: { Authorization: `Bearer ${token}` }
+      method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}
     }).catch(() => null);
     if (!res?.ok) {
       setErr("Signed out here. Server logout could not be confirmed.");
@@ -272,38 +271,21 @@ function Verify() {
     return () => { active = false; };
   }, [nav]);
 
-  const ui = {
-    loading: <Card title="Verifying your link…">Please wait a moment.</Card>,
-    success: <Card title="✅ Success!">You’re now signed in. Redirecting…</Card>,
-    invalid: <Card title="⚠️ Invalid link">This sign-in link is no longer valid or already used.</Card>,
-    missing: <Card title="❌ Missing token">Your link seems incomplete. Try requesting a new one.</Card>,
-    error:   <Card title="❌ Something went wrong">We couldn’t verify your link. Please try again later.</Card>,
+  const copy = {
+    loading: ["Verifying your link", "This may take a moment."],
+    invalid: ["Sign-in link expired or already used", "Request a new link to continue."],
+    missing: ["Sign-in link incomplete", "Open the complete link from your email or request a new one."],
+    error: ["Sign-in link unavailable", "We couldn’t verify your link. Request a new one and try again."],
   };
+  const [title, description] = copy[status];
   return (
-    <div style={styles.centerWrap}>
-      <h1 style={{ marginBottom: 16 }}>The Lumber Yard</h1>
-      {ui[status] || ui.error}
-      <Link to="/auth/login">Request a new link</Link>
-    </div>
-  );
-}
-
-function Card({ title, children }) {
-  return (
-    <div
-      style={{
-        background: "#fff",
-        border: "1px solid #eee",
-        borderRadius: 12,
-        boxShadow: "0 2px 8px rgba(0,0,0,.05)",
-        padding: 24,
-        textAlign: "center",
-        maxWidth: 420,
-      }}
-    >
-      <h2 style={{ marginTop: 0 }}>{title}</h2>
-      <p>{children}</p>
-    </div>
+    <main className="ltg-page login-page">
+      <header className="ltg-banner"><Link to="/">The Lumber Yard</Link><h1>{title}</h1></header>
+      <div className="login">
+        <p role={status === "loading" ? "status" : "alert"}>{description}</p>
+        {status !== "loading" && <Link to="/auth/login">Request a new link</Link>}
+      </div>
+    </main>
   );
 }
 
@@ -312,10 +294,10 @@ function Card({ title, children }) {
  * -------- */
 function NotFound() {
   return (
-    <div style={{ fontFamily: "system-ui, sans-serif", padding: 24 }}>
-      <h1>404</h1>
-      <p>Page not found. <a href="/">Go home</a></p>
-    </div>
+    <main className="ltg-page login-page">
+      <header className="ltg-banner"><Link to="/">The Lumber Yard</Link><h1>Page not found</h1></header>
+      <div className="login"><Link to="/">Return to The Lumber Yard</Link></div>
+    </main>
   );
 }
 
@@ -373,14 +355,14 @@ const styles = {
     margin: "10px 0 22px",
     borderRadius: 18,
     border: "1px solid #ececec",
-    background: "linear-gradient(135deg, #2a5cff 0%, #111 100%)",
+    background: "var(--ltg-forest)",
     color: "white",
     textAlign: "left",
   },
-  featuredTitle: { margin: "6px 0 2px", fontSize: 26, fontWeight: 800 },
+  featuredTitle: { margin: "6px 0 2px", fontFamily: "Georgia, serif", fontSize: 26, overflowWrap: "anywhere" },
   featuredMeta: { color: "rgba(255,255,255,.85)", fontSize: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
   badge: { fontSize: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, padding: "2px 8px", background: "rgba(255,255,255,.08)", color: "#fff" },
-  cta: { background: "#fff", color: "#111", padding: "10px 14px", borderRadius: 12, fontWeight: 700, border: "1px solid rgba(0,0,0,.06)" },
+  cta: { background: "#f5e6ba", color: "#1d2d22", padding: "8px 12px", borderRadius: 6, fontWeight: 700 },
 
   form: { display: "flex", gap: 10, alignItems: "center", margin: "10px 0 14px" },
   input: { flex: 1, minWidth: 0, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
@@ -397,5 +379,4 @@ const styles = {
   cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline" },
   cardTitle: { fontSize: 18, fontWeight: 600, color: "#111" },
 
-  centerWrap: { fontFamily: "system-ui, sans-serif", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#fafafa", color: "#111", padding: 20 },
 };
