@@ -331,6 +331,8 @@ points. Missing strokes and rounds that are still pending show a dash.
 After round one, the roster scorecard doubles as the next-round starter editor.
 Starting an eligible bench golfer swaps them into the same tier, and Tier B
 lets the manager choose which starter to replace. Play round saves the lineup.
+With a mouse, drag an eligible bench golfer’s name onto a starter in the same
+tier. The starter rows that accept the drop are outlined while dragging.
 After the last round, the same scorecard shows the final assignment without
 edit controls. Its total opens the golfer's round detail, including prior
 lineup roles.

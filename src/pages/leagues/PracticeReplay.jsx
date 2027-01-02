@@ -5,6 +5,7 @@ import RosterComparison, { GolferPoints } from "./RosterComparison.jsx";
 
 const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
+const golferDragType = "application/x-ltg-golfer";
 const points = value => new Intl.NumberFormat(undefined, {maximumFractionDigits:2}).format(value);
 const scoreLabels = ["R1","R2","R3","R4","Bonus","Total"];
 const scoreValue = score => score == null ? "—" : points(score);
@@ -87,7 +88,7 @@ function PracticeStandings({ game, golfers, compare }) {
   </section>;
 }
 
-function RosterScoring({ game, roster, golfers, starters, renderControls }) {
+function RosterScoring({ game, roster, golfers, starters, renderControls, dragHandle, dropTarget }) {
   const scored = ownScores(game);
   return <>
     <div className="practice-roster-score-grid practice-score-header" aria-hidden="true">
@@ -103,8 +104,12 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
           const result = scored.get(id);
           const golfer = golfers[id];
           const starting = starters.includes(id);
-          return <li key={id} className="practice-roster-score-grid" data-role={starting ? "Starter" : "Bench"}>
-            <strong className="practice-roster-golfer">{golfer.name}{golfer.unavailable && <small>Unavailable for weekend</small>}</strong>
+          return <li key={id} className="practice-roster-score-grid" data-role={starting ? "Starter" : "Bench"}
+            {...dropTarget?.(golfer)}>
+            <strong className="practice-roster-golfer">
+              <span {...dragHandle?.(golfer)}>{golfer.name}</span>
+              {golfer.unavailable && <small>Unavailable for weekend</small>}
+            </strong>
             <ScoreValues scores={scoreColumns(result?.daily,result?.bonus,result?.points)}
               golfer={result && {...result,name:golfer.name}} />
             <div className="ltg-actions practice-roster-controls">
@@ -121,10 +126,43 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
 function RoundLineup({ game, golfers, play, busy, error }) {
   const [starters,setStarters] = useState(game.starters);
   const [swapMessage,setSwapMessage] = useState("");
+  const [dragged,setDragged] = useState(null);
   const round = game.played+1;
+  const canStart = id => !busy && game.roster.includes(id) && !starters.includes(id) && !golfers[id].unavailable;
+  const canSwap = (incoming,outgoing) =>
+    canStart(incoming) && starters.includes(outgoing) && golfers[incoming].tier === golfers[outgoing].tier;
   function swap(incoming, outgoing) {
+    if (!canSwap(incoming,outgoing)) return;
     setStarters(starters.map(id => id === outgoing ? incoming : id));
     setSwapMessage(`${golfers[incoming].name} starts. ${golfers[outgoing].name} moves to the bench.`);
+  }
+  function dragHandle(golfer) {
+    if (!canStart(golfer.id)) return;
+    return {
+      draggable:true,
+      className:"practice-swap-handle",
+      onDragStart:event => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(golferDragType,golfer.id);
+        setDragged(golfer.id);
+      },
+      onDragEnd:() => setDragged(null)
+    };
+  }
+  function dropTarget(golfer) {
+    if (!canSwap(dragged,golfer.id)) return;
+    return {
+      "data-drop-target":true,
+      onDragOver:event => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      },
+      onDrop:event => {
+        event.preventDefault();
+        if (event.dataTransfer.getData(golferDragType) === dragged) swap(dragged,golfer.id);
+        setDragged(null);
+      }
+    };
   }
   return <form onSubmit={event => {
     event.preventDefault();
@@ -134,7 +172,9 @@ function RoundLineup({ game, golfers, play, busy, error }) {
       <h2>Your golfer scores</h2>
       <div className="league-panel-body">
         <p>Round {round} lineup. Start a bench golfer to swap them with a starter in the same tier.</p>
+        <p className="practice-drag-hint ltg-muted">You can also drag a bench golfer’s name onto a starter.</p>
         <RosterScoring game={game} roster={game.roster} golfers={golfers} starters={starters}
+          dragHandle={dragHandle} dropTarget={dropTarget}
           renderControls={(golfer,starting) => {
             const options = starters.filter(id => golfers[id].tier === golfer.tier);
             return <>
