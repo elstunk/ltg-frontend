@@ -48,7 +48,12 @@ function HomePage() {
     const res = await fetch(`${API_BASE}/api/auth/logout`, {
       method: "POST", headers: { Authorization: `Bearer ${token}` }
     }).catch(() => null);
-    if (!res?.ok) setErr("Signed out here. Server logout could not be confirmed.");
+    if (!res?.ok) {
+      setErr("Signed out here. Server logout could not be confirmed.");
+      return;
+    }
+    const result = await res.json().catch(() => null);
+    if (result?.redirectToLogin) nav("/auth/login", { replace: true });
   }
 
   const [id, setId] = React.useState("");
