@@ -379,9 +379,17 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .practice-score-value[data-total="true"] { position: relative; font-weight: 800; }
 .practice-score-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .practice-score-flyout { display: none; position: absolute; right: 0; top: 100%; z-index: 5; width: min(220px,75vw); padding: 8px; background: var(--ltg-paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px #173b2730; pointer-events: none; font-weight: 400; }
-.practice-score-flyout > span, .practice-score-details > div { display: flex; justify-content: space-between; text-align: left; gap: 8px; padding: 2px 4px; }
-.practice-score-details { max-width: 24rem; margin: 8px 0; }
-.practice-score-details dd { margin: 0; font-weight: 700; }
+.practice-score-flyout > span { display: flex; justify-content: space-between; text-align: left; gap: 8px; padding: 2px 4px; }
+.practice-standings-roster { width: 100%; border-collapse: collapse; margin-block: 8px; font-variant-numeric: tabular-nums; }
+.practice-standings-roster :is(th,td) { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+.practice-standings-roster th:first-child { text-align: left; }
+.practice-standings-roster thead { color: #4b6257; font-size: .8rem; }
+.practice-standings-roster tr[data-role="Starter"] { background: #e9f0e4; }
+.practice-standings-roster th small { display: block; font-weight: 400; color: #4b6257; }
+.practice-standings-roster td:last-child { font-weight: 700; }
+@media (max-width: 480px) {
+  .practice-standings-roster :is(th,td) { padding-inline: 2px; font-size: .73rem; }
+}
 @media (hover:hover) {
   .practice-board details:not([open]) .practice-score-value[data-total="true"]:hover .practice-score-flyout { display: block; }
 }
@@ -407,11 +415,30 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .compare-table th small { display: block; margin-top: 3px; }
 .compare-table tbody th { border-bottom: 1px solid var(--line); color: var(--ltg-forest); }
 .compare-table td { background: var(--ltg-paper); border: 1px solid var(--line); }
-.compare-golfers { list-style: none; margin: 0; padding: 0; }
-.compare-golfers li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 4px 0; }
-.compare-golfers li + li { border-top: 1px solid var(--line); }
-.compare-golfers small { display: block; color: #4b6257; }
-.compare-golfers li > span { font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compare-table tr[data-role="Starter"] td { background: #e9f0e4; box-shadow: inset 3px 0 #56805e; }
+.compare-golfer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 4px 0; }
+.compare-golfer small { display: block; color: #4b6257; }
+.compare-points { position: relative; margin-inline-start: auto; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.compare-points summary { list-style: none; cursor: pointer; padding: 4px 2px; text-decoration: underline dotted; white-space: nowrap; }
+.compare-points summary::-webkit-details-marker { display: none; }
+.compare-points-hover, .compare-points-details {
+  position: absolute; inset-inline-end: 0; top: 100%; z-index: 3; width: max-content; min-width: 116px;
+  margin: 0; padding: 8px 10px; background: var(--ltg-paper); border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: 0 3px 12px #17392626; white-space: nowrap;
+}
+.compare-points-hover { display: none; pointer-events: none; }
+.compare-points-hover > span, .compare-points-details > div { display: flex; justify-content: space-between; gap: 12px; }
+.compare-points-details dd { margin: 0; font-weight: 700; }
+.compare-table tbody:last-child .compare-points :is(dl,.compare-points-hover) { top: auto; bottom: 100%; }
+.compare-points :is(dl,.compare-points-hover) > :last-child { margin-top: 4px; border-top: 1px solid var(--line); }
+@media (hover: hover) {
+  .compare-points:not([open]) summary:hover .compare-points-hover { display: block; }
+}
+@media (pointer: coarse) {
+  .compare-points summary { display: grid; align-items: center; min-height: 44px; }
+}
+.practice-tier-roster .league-list > li[data-role="Starter"] { background: #e9f0e4; border-radius: 5px; box-shadow: inset 3px 0 #56805e; }
+.practice-tier-roster .league-list > li { padding-inline: 7px; }
 .ltg-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 680px) {
   .league-overview { grid-template-columns: 1fr; gap: 0; }

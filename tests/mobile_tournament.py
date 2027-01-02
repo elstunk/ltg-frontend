@@ -193,15 +193,31 @@ try:
         expect(own_row.locator('.practice-score-flyout')).to_be_visible()
         expect(own_row.locator('.practice-score-flyout')).to_contain_text('Round 4')
         own_row.locator('summary').click()
-        expect(own_row.locator('.practice-score-details')).to_be_visible()
+        roster_scores = own_row.get_by_role('table')
+        expect(roster_scores).to_be_visible()
+        expect(roster_scores.get_by_role('columnheader')).to_have_text(['Golfer','R1','R2','R3','R4','Bonus','Total'])
+        expect(roster_scores.locator('tbody tr')).to_have_count(8)
+        expect(roster_scores.locator('tbody tr[data-role=Starter]')).to_have_count(4)
+        team_total = float(values.last.locator(':scope > span').nth(1).inner_text())
+        assert sum(float(cell.inner_text()) for cell in roster_scores.locator('tbody tr td:last-child').all()) == team_total
         compare = page.get_by_role('button',name='Compare with ',exact=False).first
         compare.click()
         expect(page.locator('#practice-compare h2')).to_be_focused()
         expect(page.get_by_label('First team').locator('option:checked')).to_have_text('My Practice Team (your team)')
         comparison = page.locator('.compare-table')
         expect(comparison.get_by_role('rowgroup').filter(has_text='Tier A')).to_be_visible()
+        assert comparison.locator('tr[data-role]').evaluate_all("(rows) => rows.map(row => row.dataset.role)") == [
+            'Starter','Bench','Starter','Starter','Bench','Bench','Starter','Bench'
+        ]
         expect(comparison.get_by_text('Captain',exact=False).first).to_be_visible()
         expect(comparison.get_by_text('total pts',exact=False)).to_have_count(2)
+        slot = comparison.locator('tr[data-role=Starter] td').first
+        slot.locator('summary').hover()
+        expect(slot.locator('.compare-points-hover')).to_be_visible()
+        expect(slot.locator('.compare-points-hover')).to_contain_text('Round 4')
+        slot.locator('summary').click()
+        expect(slot.locator('.compare-points-details')).to_be_visible()
+        expect(slot.locator('.compare-points-details dd').nth(1)).to_have_text('—')
         page.get_by_label('Show',exact=True).select_option('different')
         expect(comparison.get_by_text('Shared pick',exact=False)).to_have_count(0)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -219,10 +235,16 @@ try:
                 expect(scores.nth(4)).to_contain_text('—')
                 button('Start '+selected['A'][0]).click()
                 button('Start '+selected['A'][1]).click()
+                tier_a = page.get_by_role('heading',name='Tier A · 1/1 starting').locator('..')
+                expect(tier_a.locator('li').first).to_contain_text(selected['A'][1])
             button('Play round '+str(round)).click()
             expect(page.get_by_role('heading',name='Final standings' if round==4
                                     else 'Standings after round '+str(round))).to_be_visible()
             expect(page.locator('.practice-board > li')).to_have_count(12)
+            if round == 2:
+                tier_a = comparison.get_by_role('rowgroup').filter(has_text='Tier A')
+                expect(tier_a.locator('tr[data-role=Starter] td').first).to_contain_text(selected['A'][1])
+                expect(tier_a.locator('tr[data-role=Bench] td').first).to_contain_text(selected['A'][0])
         expect(page.get_by_role('link',name='View the historical tournament result')).to_be_visible()
         expect(values.nth(3)).not_to_contain_text('—')
         expect(values.nth(4)).not_to_contain_text('—')

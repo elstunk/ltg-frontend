@@ -316,11 +316,16 @@ two-column view groups golfers by tier, labels starters and captains, and
 lets managers focus on shared or different picks. It shows posted golfer
 points and team totals when available. League opponents' picks remain
 hidden until first tee.
+Both comparison columns use fixed starter rows above fixed bench rows for
+each tier. Starter rows use a green tint and a text label. Filtering picks
+keeps the row positions aligned.
 
 Practice standings show R1 through R4, finish bonus and total without opening
 individual rows. Unrevealed rounds and bonuses show a dash. Hover on a total
 to see the round score breakdown and the captain points already included.
-Opening a row exposes the same breakdown for touch and keyboard users.
+Opening a team row shows its eight golfers, with a row each for their round
+points, finish bonus and total. In Compare rosters, hover or tap a golfer’s
+points to see the same individual breakdown.
 The starter editor and final lineup also show these six values for each
 golfer. Round cells reflect the golfer's saved starter role for that round.
 

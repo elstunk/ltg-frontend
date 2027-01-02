@@ -11,16 +11,12 @@ const scoreValue = score => score == null ? "—" : points(score);
 const scoreColumns = (daily, bonus, total) => [daily?.[0],daily?.[1],daily?.[2],daily?.[3],bonus,total];
 const ownScores = game => new Map(game.leaderboard.find(team => team.id === 0)?.roster.map(golfer => [golfer.id,golfer]));
 
-function ScoreBreakdown({ scores, captainPoints, hover = false }) {
+function ScoreBreakdown({ scores, captainPoints }) {
   const labels = ["Round 1","Round 2","Round 3","Round 4","Finish bonus","Total"];
-  if (hover) return <span className="practice-score-flyout" aria-hidden="true">
+  return <span className="practice-score-flyout" aria-hidden="true">
     {labels.map((label,index) => <span key={label}><span>{label}</span><b>{scoreValue(scores[index])}</b></span>)}
     <span><span>Captain points included</span><b>{points(captainPoints)}</b></span>
   </span>;
-  return <dl className="practice-score-details">
-    {labels.map((label,index) => <div key={label}><dt>{label}</dt><dd>{scoreValue(scores[index])}</dd></div>)}
-    <div><dt>Captain points included</dt><dd>{points(captainPoints)}</dd></div>
-  </dl>;
 }
 
 function ScoreValues({ scores, captainPoints }) {
@@ -29,7 +25,7 @@ function ScoreValues({ scores, captainPoints }) {
       <span className="practice-score-label">{label}</span>
       <span>{scoreValue(scores[index])}</span>
       {label === "Total" && captainPoints != null &&
-        <ScoreBreakdown scores={scores} captainPoints={captainPoints} hover />}
+        <ScoreBreakdown scores={scores} captainPoints={captainPoints} />}
     </span>
   );
 }
@@ -40,6 +36,22 @@ function replayCards(game, golfers, roster, starters, captain) {
     status:golfers[id].unavailable ? "Unavailable" : "",
     stats:game.golferPoints?.[id] == null ? [] : [["Points earned",points(game.golferPoints[id])]]
   }));
+}
+
+function StandingsRoster({ team, golfers }) {
+  return <table className="practice-standings-roster" aria-label={`${team.name} golfer scores`}>
+    <thead><tr><th scope="col">Golfer</th>{scoreLabels.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+    {tiers.map(tier => <tbody key={tier}>
+      {team.roster.filter(pick => golfers[pick.id].tier === tier)
+        .sort((a,b) => Number(b.starter)-Number(a.starter)).map(pick => <tr key={pick.id} data-role={pick.starter ? "Starter" : "Bench"}>
+          <th scope="row">{golfers[pick.id].name}
+            <small>{tier} · {pick.starter ? "Starter" : "Bench"}{pick.captain && " · Captain"}</small>
+          </th>
+          {scoreColumns(pick.daily,pick.bonus,pick.points).map((value,index) =>
+            <td key={scoreLabels[index]}>{scoreValue(value)}</td>)}
+        </tr>)}
+    </tbody>)}
+  </table>;
 }
 
 function PracticeStandings({ game, golfers, compare }) {
@@ -61,8 +73,7 @@ function PracticeStandings({ game, golfers, compare }) {
               <small>{team.id === 0 ? "Your team" : "Sample lineup"}</small></span>
               <ScoreValues scores={scores} captainPoints={team.captainPoints} />
             </summary>
-            <ScoreBreakdown scores={scores} captainPoints={team.captainPoints} />
-            <ul>{team.roster.map(pick => <li key={pick.id}>{golfers[pick.id].name} · {pick.starter ? "Started this round" : "Bench"}{pick.captain && " · Captain"}</li>)}</ul>
+            <StandingsRoster team={team} golfers={golfers} />
           </details>
           {team.id !== 0 && <button type="button" className="practice-compare-button" onClick={() => compare(team.id)}
             aria-label={"Compare with " + team.name}>Compare</button>}
@@ -80,7 +91,8 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
       <span>Golfer</span>{scoreLabels.map(label => <span key={label}>{label}</span>)}<span>Lineup</span>
     </div>
     {tiers.map(t => {
-      const picks = roster.filter(id => golfers[id].tier === t);
+      const picks = roster.filter(id => golfers[id].tier === t).sort((a,b) =>
+        Number(starters.includes(b))-Number(starters.includes(a)));
       const starterCount = picks.filter(id => starters.includes(id)).length;
       return <div key={t} className="practice-tier-roster">
         <h3>Tier {t} · {starterCount}/{quota[t]/2} starting</h3>
@@ -88,7 +100,7 @@ function RosterScoring({ game, roster, golfers, starters, renderControls }) {
           const result = scored.get(id);
           const golfer = golfers[id];
           const starting = starters.includes(id);
-          return <li key={id} className="practice-roster-score-grid">
+          return <li key={id} className="practice-roster-score-grid" data-role={starting ? "Starter" : "Bench"}>
             <strong className="practice-roster-golfer">{golfer.name}{golfer.unavailable && <small>Unavailable for weekend</small>}</strong>
             <ScoreValues scores={scoreColumns(result?.daily,result?.bonus,result?.points)} />
             <div className="ltg-actions practice-roster-controls">

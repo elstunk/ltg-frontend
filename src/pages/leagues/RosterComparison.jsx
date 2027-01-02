@@ -2,16 +2,32 @@ import React, { useState } from "react";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:2 });
 const tiers = ["A","B","C"];
+const seats = { A:1, B:2, C:1 };
 const points = value => value == null ? "—" : number.format(value);
 
-function RosterList({ golfers, shared }) {
-  return golfers.length ? <ul className="compare-golfers">{golfers.map(golfer => <li key={golfer.id}>
-    <div><strong>{golfer.name}</strong>
-      <small>{[golfer.starter === true ? "Starter" : golfer.starter === false ? "Bench" : "",
-        golfer.captain ? "Captain" : "", shared.has(golfer.id) ? "Shared pick" : ""].filter(Boolean).join(" · ")}</small>
+function GolferPoints({ golfer }) {
+  const scores = [1,2,3,4].map(round => [`Round ${round}`,golfer.daily?.[round-1]]);
+  scores.push(["Finish bonus",golfer.bonus],["Total",golfer.points]);
+  return <details className="compare-points">
+    <summary aria-label={`${points(golfer.points)} points for ${golfer.name}. Show score breakdown`}>
+      {points(golfer.points)} pts
+      <span className="compare-points-hover" aria-hidden="true">
+        {scores.map(([label,value]) => <span key={label}><span>{label}</span><strong>{points(value)}</strong></span>)}
+      </span>
+    </summary>
+    <dl className="compare-points-details">
+      {scores.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{points(value)}</dd></div>)}
+    </dl>
+  </details>;
+}
+
+function GolferSlot({ golfer, role, shared }) {
+  return <div className="compare-golfer">
+    <div><strong>{golfer?.name ?? "—"}</strong>
+      <small>{role}{golfer?.captain && " · Captain"}{golfer && shared.has(golfer.id) && " · Shared pick"}</small>
     </div>
-    {golfer.points != null && <span>{points(golfer.points)} pts</span>}
-  </li>)}</ul> : <span className="ltg-muted">—</span>;
+    {golfer?.points != null && <GolferPoints key={golfer.id} golfer={golfer} />}
+  </div>;
 }
 
 export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId }) {
@@ -52,8 +68,16 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
         </th>)}</tr></thead>
         {tiers.map(tier => <tbody key={tier}>
           <tr><th scope="rowgroup" colSpan={2}>Tier {tier}</th></tr>
-          <tr>{[left,right].map(team => <td key={team.id}><RosterList shared={shared}
-            golfers={team.roster.filter(golfer => golfer.tier === tier && included(golfer))} /></td>)}</tr>
+          {Array.from({length:seats[tier]*2},(_,index) => {
+            const starter = index < seats[tier];
+            const role = starter ? "Starter" : "Bench";
+            const slot = index % seats[tier];
+            return <tr key={index} data-role={role}>{[left,right].map(team => {
+              const golfer = team.roster.filter(g => g.tier === tier && Boolean(g.starter) === starter)[slot];
+              return <td key={team.id}><GolferSlot role={role} shared={shared}
+                golfer={golfer && included(golfer) ? golfer : null} /></td>;
+            })}</tr>;
+          })}
         </tbody>)}
       </table>
     </div>
