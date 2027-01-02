@@ -79,7 +79,7 @@ function useTournamentPolling(active,refresh) {
 }
 
 function Frame({ title, children, navigation, logo, home = false }) {
-  return <main className="ltg-page league-page">
+  return <main className={home ? "ltg-page league-page league-home" : "ltg-page league-page"}>
     <PageHeader title={title} home={home} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
       navigation={navigation} />
     {children}
@@ -265,21 +265,21 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
     <ol className="league-tournament-board" role="list" aria-label="Tournament standings">
       {shown.map(team => {
         const isOwn = team.id === own?.id;
-        return <li key={team.id} data-own={isOwn}>
+        const canCompare = own && !isOwn;
+        return <li key={team.id} data-own={isOwn} data-compare={Boolean(canCompare)}>
           <div className="league-tournament-team">
-            <span aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
-            <div><Link className="team-badge-name" to={teamPath(league.id, team.id)}>
+            <span className="tournament-row-rank" aria-label={team.rank == null ? "Unranked" : `Rank ${team.rank}`}>{points(team.rank)}</span>
+            <div><Link className="team-badge-name" to={teamPath(league.id,team.id)}>
               <TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span>
             </Link>{isOwn && <small>Your team</small>}</div>
-            <strong>{points(team.total)} <small>pts</small></strong>
           </div>
-          <div className="league-tournament-line">
-            <dl>{["R1","R2","R3","R4","Bonus"].map((label,index) =>
-              <div key={label} data-current={index===latest || (index===4 && data.final)}>
-                <dt>{label}</dt><dd>{points(index===4 ? team.bonus : team.daily?.[index])}</dd></div>)}</dl>
-            {own && !isOwn && <Link className="league-compare-action" to={comparePath(team.id)}
-              aria-label={`Compare with ${team.name}`}>Compare</Link>}
-          </div>
+          <strong className="tournament-row-total">{points(team.total)} <small>pts</small></strong>
+          <dl className="league-tournament-line">{["R1","R2","R3","R4","Bonus"].map((label,index) =>
+            <div key={label} data-current={index===latest || (index===4 && data.final)}>
+              <dt>{label}</dt><dd>{points(index===4 ? team.bonus : team.daily?.[index])}</dd>
+            </div>)}</dl>
+          {canCompare && <Link className="league-compare-action tournament-row-compare" to={comparePath(team.id)}
+            aria-label={`Compare with ${team.name}`}>Compare</Link>}
         </li>;
       })}
     </ol>
@@ -508,7 +508,7 @@ export function LeagueHome() {
   return <Frame title={league?.name || "League"} home navigation={league && <>
     <Link to={teamPath(leagueId,league.team_id)}>My team</Link>
     <a href="#league-standings">Standings</a>
-    <a href="#message-board">Message board</a>
+    <a href="#message-board">Messages</a>
     <details className="clubhouse-nav" onClick={e => {
       if (e.target.closest("a")) e.currentTarget.open = false;
     }} onKeyDown={e => {

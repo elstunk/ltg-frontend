@@ -87,7 +87,8 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
   const right = rivals.find(team => String(team.id) === String(opponentId)) ?? rivals[0];
   const shared = new Set(left.roster.filter(golfer => right.roster.some(pick => pick.id === golfer.id)).map(golfer => golfer.id));
   const included = golfer => filter === "all" || shared.has(golfer.id) === (filter === "shared");
-  const options = team => <option key={team.id} value={team.id}>{team.name}{team.id === ownTeamId ? " (your team)" : ""}</option>;
+  const options = (choices, selectedId) => choices.map(team =>
+    <option key={team.id} value={team.id}>{team.name}{team.id===ownTeamId && team.id!==selectedId ? " (your team)" : ""}</option>);
   const rounds = [0,1,2,3].filter(index =>
     [left,right].some(team => Number.isFinite(team.daily?.[index])));
   const focusedRound = rounds.includes(scoreFocus) ? scoreFocus : null;
@@ -104,21 +105,18 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
   return <section className="league-panel roster-compare" id={panelId}>
     <h2 ref={headingRef} tabIndex={-1}>Compare rosters</h2>
     <div className="league-panel-body">
-      {note && <p className="ltg-muted">{note}</p>}
+      {note && <p className="ltg-muted compare-context">{note}</p>}
       <div className="compare-controls">
-        <label>First team<select aria-label="First team" value={left.id} onChange={event => setLeftId(event.target.value)}>
-          {teams.map(options)}
-        </select></label>
-        <label>Second team<select aria-label="Second team" value={right.id} onChange={event => setOpponentId(event.target.value)}>
-          {rivals.map(options)}
-        </select></label>
-      </div>
-      <div className="compare-summary">
-        <p><strong>{shared.size}</strong> {shared.size === 1 ? "shared pick" : "shared picks"}</p>
-        <label>Show<select aria-label="Show" value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="all">All golfers</option><option value="different">Different picks</option>
-          <option value="shared">Shared picks</option>
-        </select></label>
+        <label><span className="compare-team-label">First team{left.id===ownTeamId && <small>Your team</small>}</span>
+          <select aria-label="First team" value={left.id} onChange={event => setLeftId(event.target.value)}>
+            {options(teams,left.id)}
+          </select>
+        </label>
+        <label><span className="compare-team-label">Second team{right.id===ownTeamId && <small>Your team</small>}</span>
+          <select aria-label="Second team" value={right.id} onChange={event => setOpponentId(event.target.value)}>
+            {options(rivals,right.id)}
+          </select>
+        </label>
       </div>
       {rounds.length > 0 && <div className="compare-focus" role="group" aria-label="Score comparison period">
         <button type="button" aria-pressed={focusedRound===null} onClick={() => setScoreFocus("total")}>Total</button>
@@ -130,7 +128,13 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
         {margin==null ? "Waiting for both round scores." : margin===0 ? "Tied on points" :
           <><strong>{margin>0 ? left.name : right.name}</strong> leads by {points(Math.abs(margin))} {Math.abs(margin)===1 ? "pt" : "pts"}</>}
       </p>}
-      {rivalry?.(left,right)}
+      <div className="compare-summary">
+        <p><strong>{shared.size}</strong> {shared.size === 1 ? "shared pick" : "shared picks"}</p>
+        <label>Show<select aria-label="Show" value={filter} onChange={event => setFilter(event.target.value)}>
+          <option value="all">All golfers</option><option value="different">Different picks</option>
+          <option value="shared">Shared picks</option>
+        </select></label>
+      </div>
       <table className="compare-table">
         <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
           <span className="team-badge-name"><TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span></span>
@@ -154,6 +158,7 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
           })}
         </tbody>)}
       </table>
+      {rivalry?.(left,right)}
     </div>
   </section>;
 }

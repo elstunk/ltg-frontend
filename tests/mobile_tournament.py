@@ -270,7 +270,8 @@ try:
         compare = page.get_by_role('button',name='Compare with ',exact=False).first
         compare.click()
         expect(page.locator('#practice-compare h2')).to_be_focused()
-        expect(page.get_by_label('First team').locator('option:checked')).to_have_text('My Practice Team (your team)')
+        expect(page.get_by_label('First team').locator('option:checked')).to_have_text('My Practice Team')
+        expect(page.get_by_label('First team').locator('..')).to_contain_text('Your team')
         comparison = page.locator('.compare-table')
         expect(comparison.get_by_role('rowgroup').filter(has_text='Tier A')).to_be_visible()
         assert comparison.locator('tr[data-role]').evaluate_all("(rows) => rows.map(row => row.dataset.role)") == [

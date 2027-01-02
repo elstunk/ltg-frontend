@@ -58,11 +58,12 @@ function RankingChart({ rows, max, baseline, drought = false }) {
   return <ol className={drought ? "career-chart salmon-chart" : "career-chart"}>
     {rows.map(row => <li key={row.key} style={drought ? droughtTone(row.score) : undefined}>
       <div className="career-chart-label">
-        <div>{row.path ? <Link to={row.path}>{row.name}</Link> : <strong>{row.name}</strong>}
-          {row.status && <small data-active={row.active}>{row.status}</small>}
-          {row.detail && <small className="ltg-muted">{row.detail}</small>}
-        </div>
+        <div className="career-chart-name">{row.path ? <Link to={row.path}>{row.name}</Link> : <strong>{row.name}</strong>}</div>
         <strong className={drought ? "drought-value" : undefined}>{row.value}</strong>
+        {(row.status || row.detail) && <div className="career-chart-meta">
+          {row.status && <small className="career-chart-status" data-active={row.active}>{row.status}</small>}
+          {row.detail && <small className="ltg-muted">{row.detail}</small>}
+        </div>}
       </div>
       <div className="career-chart-track" aria-hidden="true">
         <span className="career-chart-fill" data-active={row.active} style={{ width:(100 * row.score / max) + "%" }} />

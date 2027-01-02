@@ -411,7 +411,13 @@ with sync_playwright() as pw:
     expect(page.get_by_role("link", name="Compare rosters", exact=True)).to_have_count(0)
     expect(tournament_board).to_have_count(0)
     page.get_by_role("combobox", name="Event").select_option("14")
-    page.get_by_role("link", name="Compare with Fairway Crew").click()
+    opponent_link = page.get_by_role("link", name="Compare with Fairway Crew")
+    assert opponent_link.evaluate("""link => {
+        const text = document.createRange();
+        text.selectNodeContents(link);
+        return text.getClientRects().length === 1 && link.scrollWidth <= link.clientWidth;
+    }""")
+    opponent_link.click()
     assert dict(parse_qsl(urlparse(page.url).query)) == {"season":"2099","event":"14","opponent":"24"}
     expect(page.get_by_role("combobox", name="Second team")).to_have_value("24")
     page.get_by_text("Rivalry Card", exact=True).click()
