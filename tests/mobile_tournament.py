@@ -1,5 +1,6 @@
 """Run against the companion backend fixture and local-only Vite build."""
 import os
+import re
 import subprocess
 from playwright.sync_api import sync_playwright, expect
 
@@ -28,19 +29,31 @@ try:
         def button(name):
             return page.get_by_role('button', name=name, exact=True)
 
+        def row(name):
+            return page.locator('.lineup-sheet-tier li').filter(
+                has=page.get_by_text(name, exact=True)).filter(has=page.locator('.lineup-slot-player'))
+
+        def pick(name):
+            page.get_by_role('dialog').get_by_role('button', name='Select '+name, exact=True).click()
+
+        def open_picker():
+            page.get_by_role('button', name=re.compile('^(Pick golfers|Edit roster)$')).click()
+
         def join(n, from_sign_in=False):
             if not from_sign_in:
                 page.goto(base+'/lineup/'+str(n))
-                button('fixture0').click()
+                open_picker()
+                pick('fixture0')
+                button('Close').click()
             button('Join tournament').click()
-            expect(page.get_by_role('status')).to_contain_text('Round 1')
-            expect(button('fixture0')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('.lineup-desk').get_by_role('status')).to_contain_text('Round 1')
+            expect(row('fixture0')).to_be_visible()
             page.reload()
-            expect(button("fixture0")).to_have_attribute("aria-pressed", "true")
+            expect(row('fixture0')).to_be_visible()
 
         def save():
             button('Submit Lineup').click()
-            expect(page.get_by_role('alert')).to_have_text('Lineup saved.')
+            expect(page.get_by_role('status').filter(has_text='Lineup saved.')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
         page.goto(base)
@@ -49,7 +62,9 @@ try:
             has=button('Build lineup'))
         event_card.get_by_role('button', name='Build lineup').click()
         expect(page).to_have_url(base+'/lineup/1')
-        button('fixture0').click()
+        open_picker()
+        pick('fixture0')
+        button('Close').click()
         page.get_by_role('link', name='Sign in', exact=True).click()
         expect(page).to_have_url(base+'/auth/login?event=1')
         page.get_by_label('Email', exact=True).fill('mobile@example.invalid')
@@ -58,19 +73,27 @@ try:
         command('login')
         page.goto(api+'/fixture-link')
         expect(page).to_have_url(base+'/lineup/1')
-        expect(button('fixture0')).to_have_attribute('aria-pressed', 'true')
+        expect(row('fixture0')).to_be_visible()
         for event in range(1, 4):
             join(event, from_sign_in=event == 1)
+            open_picker()
             for i in [1,3,4,5,6,7,8]:
-                button('fixture'+str(i)).click()
-            for i in [0,3,4,7]:
-                button('Start fixture'+str(i)).click()
+                pick('fixture'+str(i))
+            expect(page.get_by_role('dialog').get_by_role('heading',name='Review lineup')).to_be_visible()
+            button('Close').click()
+            if event == 1:
+                page.set_viewport_size({"width": 1280, "height": 900})
+                row('fixture1').get_by_text('fixture1', exact=True).drag_to(row('fixture0'))
+                expect(row('fixture1')).to_have_attribute('data-role','Starter')
+                button('Start fixture0').click()
+                expect(row('fixture0')).to_have_attribute('data-role','Starter')
+                page.set_viewport_size({"width": 320, "height": 800})
             page.get_by_role('radio', name='Captain fixture0').check()
             save()
             if event == 1:
-                captain_card = page.locator('.lineup-player').filter(has=button('fixture0'))
-                expect(captain_card.locator('.lineup-badges')).to_contain_text('Starter')
-                expect(captain_card.locator('.lineup-badges')).to_contain_text('Captain')
+                captain_card = row('fixture0')
+                expect(captain_card).to_have_attribute('data-role','Starter')
+                expect(captain_card).to_contain_text('Captain')
                 expect(captain_card.get_by_text('1/3 used or reserved · 2 left · This event included')).to_be_visible()
                 captain_card.locator('summary').click()
                 expect(captain_card.get_by_text('No finalized tournaments', exact=False)).to_be_visible()
@@ -82,27 +105,31 @@ try:
                 button('Refresh lineup').click()
                 expect(page.get_by_role('heading', name='Golfer alerts')).to_be_visible()
                 expect(page.get_by_text('Replace this golfer on your roster before the tournament starts.')).to_be_visible()
-                button('fixture1 · Withdrawn').click()
-                button('fixture2').click()
+                button('Remove fixture1').click()
+                open_picker()
+                pick('fixture2')
+                button('Close').click()
                 save()
                 command('lock')
                 page.reload()
-                expect(button('Start fixture0')).to_be_disabled()
-                expect(captain_card.locator('.lineup-badges')).to_contain_text('Tee locked')
-                expect(button('Start fixture3')).to_be_enabled()
-                expect(page.get_by_role('radio',name='Captain fixture0')).to_be_disabled()
+                expect(captain_card).to_contain_text('Tee locked')
+                expect(button('Start fixture6')).to_be_enabled()
+                expect(page.get_by_role('radio',name='Captain fixture0')).to_have_count(0)
                 command('advance')
                 page.reload()
                 expect(page.get_by_role('status')).to_contain_text('Round 2')
-                expect(button('Start fixture0')).to_have_attribute('aria-pressed','true')
+                expect(row('fixture0')).to_have_attribute('data-role','Starter')
+                row('fixture0').get_by_role('button', name=re.compile("Show score breakdown")).click()
+                breakdown = page.get_by_role('dialog', name='fixture0')
+                first_round = breakdown.get_by_role('table', name='Round scores for fixture0').get_by_role('row').nth(1)
+                expect(first_round.get_by_role('cell')).to_have_text(['Starter','63','17.5'])
+                breakdown.get_by_role('button', name='Close', exact=True).click()
                 expect(page.get_by_text('fixture3 · Missed cut', exact=True).first).to_be_visible()
                 expect(button('Swap in fixture5')).to_have_count(0)
-                bench_card = page.locator('.lineup-player').filter(has=button('fixture6'))
-                expect(bench_card.locator('.lineup-badges')).to_contain_text('Bench')
-                expect(bench_card.locator('.lineup-badges')).to_contain_text('Eligible swap')
+                expect(row('fixture6')).to_have_attribute('data-role','Bench')
                 button('Swap in fixture6').click()
-                expect(button('Start fixture6')).to_have_attribute('aria-pressed','true')
-                expect(button('Start fixture3')).to_have_attribute('aria-pressed','false')
+                expect(row('fixture6')).to_have_attribute('data-role','Starter')
+                expect(row('fixture3')).to_have_attribute('data-role','Bench')
                 save()
                 command('withdraw-live')
                 page.reload()
@@ -110,7 +137,7 @@ try:
                 button('Swap in fixture8').click()
                 save()
                 page.reload()
-                expect(button('Start fixture8')).to_have_attribute('aria-pressed','true')
+                expect(row('fixture8')).to_have_attribute('data-role','Starter')
                 command('finish')
                 page.goto(base+'/leaderboard/1')
                 expect(page.get_by_text('Captain: 67.5')).to_be_visible()

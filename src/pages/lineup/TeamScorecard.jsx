@@ -49,7 +49,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
   const availableSorts = sortOptions.filter(([key]) => golfers.some(golfer => Number.isFinite(golfer[key])));
   const metric = availableSorts.find(([key]) => key === sort);
   const shown = golfers.filter(golfer =>
-    (filter === "all" || (filter === "roster" ? golfer.onRoster : !golfer.onRoster)) &&
+    (filter === "all" || (filter === "roster" ? golfer.onRoster : !golfer.onRoster && (!guided || golfer.canPick))) &&
     golfer.name.toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a,b) => {
     const byName = a.name.localeCompare(b.name);
@@ -69,6 +69,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
     if (reviewing) title.current?.focus();
   }, [reviewing]);
   function choose(id) {
+    if (guided && !golfers.some(golfer => golfer.id === id && golfer.canPick)) return;
     pick(id,slot);
     if (!guided) {
       dialog.current.close();
@@ -114,7 +115,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
       {Boolean(profile.stats?.length) && <dl className="league-figures">
         {profile.stats.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>}
-      {Boolean(profile.rounds?.length) && <>
+      {profile.rounds?.some(strokes => strokes != null) && <>
         <h5>Round log</h5>
         <ul className="league-list">{profile.rounds.map((strokes,index) =>
           <li key={index}><span>Round {index+1}</span><strong>{strokes == null ? "No completed round" : strokes+" strokes"}</strong></li>
@@ -124,7 +125,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
         <h5>Your team history</h5>
         <MyGolferEvents playerId={profile.id} />
       </>}
-      {!profile.hasTeamHistory && !profile.stats?.length && !profile.rounds?.length &&
+      {!profile.hasTeamHistory && !profile.stats?.length && !profile.rounds?.some(strokes => strokes != null) &&
         <p className="ltg-muted">No stats are available yet.</p>}
       <div className="draft-action-bar"><button type="button" className="league-primary"
         disabled={guided && !profile.canPick} onClick={() => choose(profile.id)}>
@@ -142,8 +143,8 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
       onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
     <div className="lineup-picker-controls">
       <label>Filter golfers<select value={filter} onChange={event => setFilter(event.target.value)}>
-        <option value="all">All eligible</option><option value="roster">On my roster</option>
-        <option value="field">Not on my roster</option>
+        <option value="all">{guided ? "All golfers in tier" : "All eligible"}</option><option value="roster">On my roster</option>
+        <option value="field">{guided ? "Available to select" : "Not on my roster"}</option>
       </select></label>
       <label>Sort golfers<select value={sort} onChange={event => setSort(event.target.value)}>
         <option value="name">Name A–Z</option><option value="reverse">Name Z–A</option>
@@ -165,6 +166,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
             <button type="button" aria-label={`Details for ${golfer.name}`}
               onClick={() => setProfileId(golfer.id)}>{golfer.name}</button>
             {golfer.onRoster && <small>On your roster</small>}
+            {golfer.availability && <small>{golfer.availability}</small>}
             <span className="lineup-row-preview" aria-hidden="true">
               <strong>{golfer.name}</strong>
               {golfer.detail && <small>{golfer.detail}</small>}
@@ -175,7 +177,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
           <td>{golfer.starts == null ? "—" : `${golfer.starts}/3`}</td>
           {pickerColumns.map(([key]) => <td key={key}>{golfer.rowStats?.[key] ?? "—"}</td>)}
           <td>{guided && golfer.onRoster ?
-            <button type="button" aria-label={`Remove ${golfer.name}`} disabled={guided.busy}
+            <button type="button" aria-label={`Remove ${golfer.name}`} disabled={guided.busy || golfer.canRemove === false}
               onClick={() => guided.remove(golfer.id)}>Remove</button> :
             <button type="button" className="league-primary" aria-label={`Select ${golfer.name}`}
               disabled={guided && !golfer.canPick} onClick={() => choose(golfer.id)}>Select</button>}</td>
@@ -187,7 +189,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
       <h4>Your lineup <small>{roster.length}/8</small></h4>
       {tiers.map(value => <div key={value} data-active-tier={tier === value}>
         <strong>Tier {value}</strong>
-        <ul>{roster.filter(golfer => golfer.tier === value).map(golfer => <li key={golfer.id}>
+        <ul>{roster.filter(golfer => golfer.tier === value).sort((a,b) => Number(b.starting)-Number(a.starting)).map(golfer => <li key={golfer.id} data-starting={golfer.starting}>
           {golfer.name}<small>{golfer.starting ? "Starter" : "Bench"}{golfer.captain && " · Captain"}</small>
         </li>)}</ul>
       </div>)}

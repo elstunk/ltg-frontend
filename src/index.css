@@ -234,48 +234,9 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .draft-action-bar { position: sticky; z-index: 3; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-top: 3px solid var(--ltg-gold); border-radius: 9px; background: var(--ltg-paper); box-shadow: 0 -4px 14px #183b2719; }
 .draft-action-bar span { font-size: .84rem; font-weight: 700; margin-right: auto; }
 .draft-action-bar p { margin: 0; width: 100%; }
-.lineup-tier { padding: 12px; margin: 16px 0; background: var(--soft); border-radius: 14px; }
-.lineup-tier h2 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  align-items: baseline;
-  margin: 0 0 12px;
-  font-size: 1.2rem;
-}
-.lineup-tier h2 small { color: #4b6257; font-size: .875rem; }
-.lineup-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)); }
-.lineup-player { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-.lineup-player[data-selected=true] { border-color: var(--ltg-green); box-shadow: inset 0 0 0 1px var(--ltg-green); }
-.lineup-player .lineup-pick { width: 100%; display: flex; gap: 8px; justify-content: space-between; text-align: left; font-weight: 700; }
-.lineup-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-.lineup-badges span {
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #f4f2eb;
-  font-size: .78rem;
-  font-weight: 650;
-}
-.lineup-badges [data-tone="starter"] { background: #e6f1e7; border-color: #86af91; }
-.lineup-badges [data-tone="captain"] { background: #f7e9bd; border-color: #b39342; }
-.lineup-badges [data-tone="locked"] { background: #eeebe2; border-color: #8c8171; }
-.lineup-usage { margin: 6px 0; font-size: .85rem; }
-.lineup-usage[data-used-up="true"] { color: #704527; font-weight: 650; }
 .lineup-history { margin-top: 4px; border-top: 1px solid var(--line); }
 .lineup-history summary { align-content: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .golfer-events strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.lineup-roles { margin: 6px 0; gap: 8px; }
-.lineup-captain {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: .875rem;
-}
-.lineup-footer button { margin: 4px 8px 4px 0; }
 .season > nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); }
 .season table { background: var(--ltg-cream); }
 .season th { background: var(--ltg-olive); color: white; }
@@ -630,4 +591,63 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
     padding-inline: 8px;
   }
   .ltg-banner.league-masthead nav a { min-height: 34px; }
+}
+
+.lineup-desk {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border: 1px solid var(--line); border-top: 3px solid var(--ltg-gold);
+  border-radius: 10px; background: var(--ltg-cream); margin: 14px 0;
+}
+.lineup-desk h2 { margin: 0; font: bold clamp(1.35rem,3vw,1.75rem) Georgia,serif; }
+.lineup-desk p { margin: 4px 0 0; }
+.lineup-desk p[role="status"] { font-weight: 700; }
+.lineup-drag-note { margin: 12px 0 6px; font-size: .875rem; }
+.lineup-sheet { display: grid; gap: 9px; margin: 12px 0; }
+.lineup-sheet-tier { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--ltg-paper); }
+.lineup-sheet-tier h3 {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 8px;
+  margin: 0; padding: 6px 10px; border-radius: 7px 7px 0 0; background: var(--ltg-forest); color: var(--ltg-paper);
+  font: bold 1.05rem Georgia,serif;
+}
+.lineup-sheet-tier h3 small { font: 500 .8rem system-ui,sans-serif; }
+.lineup-sheet-tier ul { list-style: none; padding: 0; margin: 0; }
+.lineup-sheet-tier li {
+  display: grid; grid-template-columns: minmax(70px,.45fr) minmax(0,1.55fr) auto;
+  align-items: center; gap: 4px 12px; min-height: 44px;
+  padding: 5px 9px; border-bottom: 1px solid var(--line);
+}
+.lineup-sheet-tier li:last-child { border-bottom: 0; }
+.lineup-sheet-tier [data-role="Starter"] { background: #e7efe4; box-shadow: inset 3px 0 #527a5c; }
+.lineup-sheet-tier [data-drop-target="true"] { outline: 2px dashed #64845d; outline-offset: -3px; }
+.lineup-slot-label, .lineup-slot-open { font-size: .8rem; color: #3e574a; }
+.lineup-slot-label { font-weight: 700; }
+.lineup-slot-player { min-width: 0; overflow-wrap: anywhere; }
+.lineup-slot-player strong[draggable="true"] { cursor: grab; }
+.lineup-slot-player > small, .lineup-slot-notes small { font-size: .78rem; }
+.lineup-slot-notes { display: flex; flex-wrap: wrap; gap: 2px 7px; }
+.lineup-captain-tag { background: #f7e9bd; border-radius: 4px; padding: 0 4px; }
+.lineup-slot-actions, .lineup-swap-options { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
+.lineup-slot-actions { justify-content: flex-end; }
+.lineup-slot-actions button, .lineup-swap-options button { min-height: 36px; padding: 3px 8px; font-size: .83rem; }
+.lineup-slot-actions .lineup-slot-captain {
+  display: inline-flex; align-items: center; min-height: 36px; margin: 0; gap: 4px; font-size: .83rem;
+}
+.lineup-picker .lineup-slot-captain input[type="radio"] { min-height: 0; padding: 0; }
+.lineup-sheet-tier :is(.lineup-history,.lineup-swap-options) { grid-column: 2 / -1; }
+.lineup-slot-scores {
+  grid-column: 2 / -1; display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+  max-width: 460px; gap: 3px; font-variant-numeric: tabular-nums; text-align: center;
+}
+.lineup-slot-scores > span { display: grid; align-content: start; background: #fffaf0; border-radius: 4px; }
+.lineup-slot-scores small { color: #3e574a; font-size: .72rem; }
+.lineup-slot-scores .golfer-points-trigger { min-height: 36px; }
+.lineup-sheet-tier .lineup-history { border-top: 0; margin: 0; }
+.lineup-sheet-tier .lineup-history summary { font-size: .8rem; min-height: 28px; width: fit-content; }
+.lineup-picker-roster li[data-starting="true"] { border-inline-start: 3px solid #527a5c; padding-inline-start: 5px; }
+@media (max-width:600px) {
+  .lineup-sheet-tier li { grid-template-columns: 66px minmax(0,1fr); gap: 2px 8px; }
+  .lineup-slot-actions { grid-column: 2 / -1; justify-content: flex-start; }
+  .lineup-slot-scores { grid-column: 1 / -1; }
+  .lineup-slot-scores .golfer-points-trigger { min-height: 44px; }
+  .lineup-slot-actions button, .lineup-slot-actions .lineup-slot-captain, .lineup-swap-options button { min-height: 44px; }
 }
