@@ -48,7 +48,9 @@ archive = {"snapshotDate": "2026-12-30", "teams": [
              "tournaments": 60, "tournamentWins": 8, "winRate": .133},
     {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
              "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
-    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "ACTIVE", "tournaments": 22}],
+    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "ACTIVE", "tournaments": 22, "startedOn": "2026-01-20"},
+                         {"manager": "Future Manager", "status": "Complete", "tournaments": 18,
+                          "startedOn": "2025-04-20", "endedOn": "2025-08-26"}],
     "powerRanking": {"asOf": "2026-08-26", "lookbackMonths": 24}, "results": historical}
 career_wins = [{"name": name, "winner": "Sample Manager", "date": date, "season": season,
                 "kind": "event", "segment": segment, "major": False, "payoutCents": 1000}
@@ -208,6 +210,8 @@ with sync_playwright() as pw:
     stats = page.get_by_role("region", name="League stats")
     expect(stats.get_by_role("heading", name="Salmon Hall of Fame")).to_be_visible()
     expect(stats.get_by_text("Active streak")).to_be_visible()
+    expect(stats.get_by_text("Jan 20, 2026 to Active", exact=True)).to_be_visible()
+    expect(stats.get_by_text("Apr 20, 2025 to Aug 26, 2025", exact=True)).to_be_visible()
     expect(stats.get_by_role("heading", name="Power rankings")).to_be_visible()
     expect(stats.get_by_text("142.5")).to_be_visible()
     expect(stats.get_by_role("link", name="The Rams")).to_have_attribute("href", team_url)

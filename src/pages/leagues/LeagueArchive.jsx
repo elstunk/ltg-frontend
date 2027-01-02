@@ -37,6 +37,7 @@ function RankingChart({ rows, max, baseline }) {
       <div className="career-chart-label">
         <div>{row.path ? <Link to={row.path}>{row.name}</Link> : <strong>{row.name}</strong>}
           {row.status && <small data-active={row.active}>{row.status}</small>}
+          {row.detail && <small className="ltg-muted">{row.detail}</small>}
         </div>
         <strong>{row.value}</strong>
       </div>
@@ -60,8 +61,11 @@ export function CareerCharts({ archive, base, Panel }) {
       <RankingChart max={Math.max(1,...streaks.map(row => row.tournaments))} rows={streaks.map((row,index) => {
         const team = teams.find(team => team.manager === row.manager);
         const active = activeRecord(row);
+        const start = row.startedOn && careerEventDate.format(new Date(row.startedOn));
+        const end = row.endedOn && careerEventDate.format(new Date(row.endedOn));
         return { key:index, name:row.manager, path:team && careerTeamPath(base,team,team.record), score:row.tournaments,
           value:amount(row.tournaments) + " tournaments", active,
+          detail:start ? start + " to " + (active ? "Active" : end || "date unavailable") : "Dates unavailable",
           status:active ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak" };
       })} />
     </Panel>}
