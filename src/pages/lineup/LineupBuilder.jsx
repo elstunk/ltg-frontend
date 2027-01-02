@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 import { LineupGolferHistory } from "./GolferEvents.jsx";
+import TeamScorecard from "./TeamScorecard.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
@@ -121,6 +122,11 @@ function Roster({ id, data }) {
     });
   }
   const count = (players, list) => players.filter(p => list.includes(p.player_id)).length;
+  const card = groups.flatMap(({tier,players}) => players.filter(p => roster.includes(p.player_id)).map(p => ({
+    id:p.player_id, name:p.name, tier, starting:starters.includes(p.player_id), captain:captain === p.player_id,
+    status:status(p) || (locked(p) ? "Tee locked" : ""),
+    href:"#lineup-player-" + encodeURIComponent(p.player_id)
+  })));
   const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   const exhausted = pid => team?.otherStarts?.[pid] >= 3;
@@ -182,10 +188,11 @@ function Roster({ id, data }) {
     finally { setBusy(false); }
   }
   return <>
-    <p><strong>Tiers are locked once released.</strong> Your roster locks when the tournament starts.
-      Starters carry over each round. Each golfer locks at their own tee time.</p>
-    <p>Choose one captain before the tournament starts. Your captain earns 1.25× points, including finish bonuses.</p>
-    <p className="lineup-progress" role="status">{team ? "Round " + team.round : "Draft only"} · {roster.length}/8 roster · {starters.length}/4 starting</p>
+    <TeamScorecard roster={card}
+      heading={`${team ? "Round " + team.round : "Draft only"} · ${roster.length}/8 roster · ${starters.length}/4 starting`}
+      note={finished ? "Tournament complete." : frozen ? "Roster and captain locked. Starters lock individually at their tee times." :
+        "Pick eight golfers. Choose four starters and a captain before first tee."}
+      action={team && !finished && <a href="#lineup-save">Go to save</a>} />
     {team?.season && <p><Link to="/season">{team.season} · Segment {team.segment}</Link> · Three starts per golfer.
       Saved starts reserve a use. Benching all rounds costs no use.</p>}
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
@@ -226,7 +233,7 @@ function Roster({ id, data }) {
             const start = starters.includes(pid);
             const teeLocked = locked(p);
             const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
-            return <div key={pid} className="lineup-player" data-selected={on}>
+            return <div key={pid} id={`lineup-player-${pid}`} className="lineup-player" data-selected={on}>
               <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || teeLocked ||
                 (!on && (picked >= max || status(p)))} onClick={() => toggle(pid, false)}>
                 {p.name}{status(p) && " · " + status(p)}<span aria-hidden="true">{on ? "✓" : "+"}</span>
@@ -260,7 +267,7 @@ function Roster({ id, data }) {
         </div>
       </section>;
     })}
-    <div className="lineup-footer">
+    <div className="lineup-footer" id="lineup-save">
     {message && <p role="alert">{message}</p>}
     <button disabled={!team || busy || fieldUpdate || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => status(p) === "Withdrawn" && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>

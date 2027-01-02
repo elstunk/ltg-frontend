@@ -4,6 +4,7 @@ import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
 import { GameRules } from "../RulesPage.jsx";
+import PracticeReplay from "./PracticeReplay.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -227,6 +228,10 @@ export function LeagueHome() {
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
     {!league ? <Loading result={result} /> : <>
+      {league.has_practice && <Panel title="Practice replay">
+        <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
+        <Link className="practice-link" to={base + "/practice"}>Play the practice tournament</Link>
+      </Panel>}
       {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e => setSeason(e.target.value)}>
         {league.seasons.map(year => <option key={year}>{year}</option>)}
       </select></label>}
@@ -271,6 +276,19 @@ export function LeagueRules() {
   const result = useLeagueData(base);
   return <Frame title="Rules" navigation={result.data && <RecordNavigation base={base} current="rules" />}>
     {result.data ? <GameRules league={result.data} /> : <Loading result={result} />}
+  </Frame>;
+}
+
+export function LeaguePractice() {
+  const { leagueId } = useParams();
+  const base = leaguePath(leagueId);
+  const path = base + "/practice";
+  const result = useLeagueData(path);
+  return <Frame title="Practice tournament" navigation={<><Link to={base}>League home</Link>
+    <Link to={base + "/rules"}>Rules</Link></>}>
+    {result.data ? <PracticeReplay initial={result.data} leaguePath={base}
+      advance={body => leagueApi(path + "/round", {method:"POST",body})}
+      reset={body => leagueApi(path + "/reset", {method:"POST",body})} /> : <Loading result={result} />}
   </Frame>;
 }
 

@@ -273,3 +273,19 @@ Their archive pages include career statistics and recorded wins or awards.
 The Lumber History page also lists 2026 season honors and tournament winners,
 with segment filtering. Use the workbook's recorded dates, winners and
 amounts. These results are separate from the live event and season views.
+
+## Practice replay and team scorecard
+
+The league home links to the member-only practice replay when the dedicated
+fixture is available. The practice builder and regular lineup builder share
+a team scorecard with starters and bench arranged by tier. It shows the captain,
+open slots and golfer availability. Regular lineup cards retain tee times,
+uses left, alerts and links to golfer history. The new design takes its lineup
+structure from Yahoo's archived active-foursome help and PGA TOUR Fantasy's
+public roster assets. The layout uses the existing Lumber Yard cream,
+green and gold palette.
+
+The browser rehearsal test builds a roster, chooses a captain, changes a
+starter for round two, reveals four rounds against 11 sample lineups, reloads
+saved progress and starts over. The optional LTG_TEST_PRACTICE file supplies
+historical tournament results for the disposable test.

@@ -129,9 +129,54 @@ try:
         expect(page.locator('tbody strong')).to_have_text('92.5')
         button('Segment 1').click()
         expect(page.locator('tbody strong')).to_have_text('67.5')
+
+        command('practice')
+        page.goto(base+'/leagues/100')
+        page.get_by_role('link',name='Play the practice tournament').click()
+        expect(page.get_by_text('against 11 sample lineups',exact=False)).to_be_visible()
+        expect(button('Play round 1')).to_be_disabled()
+        expect(page.locator('.practice-board')).to_have_count(0)
+        selected = {}
+        for tier, count in [('A',2),('B',4),('C',2)]:
+            page.get_by_role('button',name='Tier '+tier+' · 0/'+str(count),exact=True).click()
+            options = page.locator('.practice-field button')
+            selected[tier] = [options.nth(i).inner_text() for i in range(count)]
+            for name in selected[tier]:
+                button(name).click()
+            for name in selected[tier][:count//2]:
+                button('Start '+name).click()
+        page.get_by_role('radio',name='Captain '+selected['A'][0],exact=True).check()
+        scorecard = page.get_by_role('region',name='Team scorecard')
+        expect(scorecard).to_contain_text('8/8 roster · 4/4 starting')
+        expect(scorecard.get_by_text('Captain',exact=True)).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if os.getenv('PRACTICE_SCREENSHOT'):
+            scorecard.screenshot(path=os.environ['PRACTICE_SCREENSHOT'])
+        button('Play round 1').click()
+        expect(page.get_by_role('heading',name='Standings after round 1')).to_be_visible()
+        expect(page.locator('.practice-board > li')).to_have_count(12)
+        expect(page.locator('.practice-board > li[data-own=true]')).to_contain_text('My Practice Team')
+        page.reload()
+        expect(page.get_by_role('heading',name='Standings after round 1')).to_be_visible()
+        for round in [2,3,4]:
+            button('Set round '+str(round)+' lineup').click()
+            expect(page.get_by_role('radio')).to_have_count(0)
+            if round == 2:
+                button('Start '+selected['A'][0]).click()
+                button('Start '+selected['A'][1]).click()
+            button('Play round '+str(round)).click()
+            expect(page.get_by_role('heading',name='Final standings' if round==4
+                                    else 'Standings after round '+str(round))).to_be_visible()
+            expect(page.locator('.practice-board > li')).to_have_count(12)
+        expect(page.get_by_role('link',name='View the historical tournament result')).to_be_visible()
+        expect(page.locator('.practice-board > li[data-own=true]')).to_contain_text('My Practice Team')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        button('Replay from round 1').click()
+        expect(page.locator('.practice-board')).to_have_count(0)
+        expect(button('Play round 1')).to_be_disabled()
         assert not errors, errors
         browser.close()
-        print('Mobile tournament passed')
+        print('Mobile tournament and four-round 12-team replay passed')
 finally:
     if server.poll() is None:
         print('stop', file=server.stdin, flush=True)
