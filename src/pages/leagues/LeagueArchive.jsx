@@ -6,6 +6,7 @@ const dollars = cents => cents == null ? "Not set" : money.format(cents / 100).r
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:1 });
 const amount = value => value == null ? "—" : number.format(value);
 const activeRecord = row => row.status === "ACTIVE";
+const eventDate = new Intl.DateTimeFormat("en-US", { month:"short", day:"numeric", timeZone:"UTC" });
 
 export function CareerStats({ career }) {
   const data = [
@@ -24,9 +25,11 @@ export function CareerStats({ career }) {
 export function CareerArchive({ archive, base, Panel }) {
   const [scope,setScope] = useState("all");
   const [sort,setSort] = useState("tournamentWins");
-  const rows = archive.teams.filter(row => scope === "all" || row.active)
+  const rows = archive.teams.map((row,index) => ({ ...row, record:index+1 }))
+    .filter(row => scope === "all" || row.active)
     .sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1) || a.team.localeCompare(b.team));
   return <>
+    {archive.results?.length > 0 && <ArchivedResults results={archive.results} teams={archive.teams} base={base} Panel={Panel} />}
     <Panel title="Salmon Hall of Fame">
       <ol className="league-list salmon-streaks">
         {archive.salmonHallOfFame.map((row,index) => <li key={index}>
@@ -48,7 +51,7 @@ export function CareerArchive({ archive, base, Panel }) {
         </select></label>
       </div>
       <div className="archive-grid">{rows.map(row => <article key={row.team} className="archive-card">
-        <h3>{row.memberId ? <Link to={base + "/teams/" + row.memberId}>{row.team}</Link> : row.team}</h3>
+        <h3><Link to={row.memberId ? base + "/teams/" + row.memberId : base + "/history/teams/" + row.record}>{row.team}</Link></h3>
         <p className="ltg-muted">{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</p>
         <details className="golfer-history">
           <summary>{amount(row.tournamentWins)} wins in {amount(row.tournaments)} starts <span>Career stats</span></summary>
@@ -57,6 +60,46 @@ export function CareerArchive({ archive, base, Panel }) {
       </article>)}</div>
     </Panel>
   </>;
+}
+
+export function ArchivedResults({ results, teams, base, Panel }) {
+  const years = [...new Set(results.map(row => row.date.slice(0,4)))].sort().reverse();
+  const [year,setYear] = useState(years[0]);
+  const [segment,setSegment] = useState("");
+  const season = results.filter(row => row.date.startsWith(year + "-"));
+  const honors = season.filter(row => row.kind !== "event");
+  const events = season.filter(row => row.kind === "event" && (!segment || String(row.segment) === segment));
+  return <Panel title={teams ? year + " season results" : "Archived wins and awards"}>
+    <p className="ltg-muted">Recorded Lumber Yard results from the workbook.</p>
+    <div className="archive-controls">
+      {years.length > 1 && <label>Season<select aria-label="Archived season" value={year} onChange={e => {
+        setYear(e.target.value);
+        setSegment("");
+      }}>{years.map(value => <option key={value}>{value}</option>)}</select></label>}
+      <label>Tournament segment<select aria-label="Archived tournament segment" value={segment} onChange={e => setSegment(e.target.value)}>
+        <option value="">All segments</option>
+        {[1,2,3].map(value => <option key={value} value={value}>Segment {value}</option>)}
+      </select></label>
+    </div>
+    {honors.length > 0 && <>
+      <h3>Season honors</h3>
+      <dl className="league-figures archive-figures">
+        {honors.map(row => <div key={row.name}><dt>{row.name}</dt><dd>{teams ? row.winner : year}</dd></div>)}
+      </dl>
+    </>}
+    <h3>{teams ? "Tournament winners" : "Tournament wins"}</h3>
+    {events.length ? <ul className="league-list money-list">{events.map(row => {
+      const team = teams?.find(team => team.manager === row.winner);
+      return <li key={row.date + row.name}>
+        <div><strong>{row.name}</strong>
+          <small>{eventDate.format(new Date(row.date))} · Segment {row.segment}{row.major && " · Major"}</small>
+          {teams && <small>{team?.memberId ? <Link to={base + "/teams/" + team.memberId}>{team.team}</Link> :
+            team?.team || row.winner}</small>}
+        </div>
+        <strong>{dollars(row.payoutCents)}</strong>
+      </li>;
+    })}</ul> : <p>No tournament wins recorded in this segment.</p>}
+  </Panel>;
 }
 
 function ValueList({ rows }) {

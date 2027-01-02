@@ -259,3 +259,17 @@ direct links to linked team records, distinct Hall of Fame streak statuses,
 segment-filtered draft values with subtotals and an unset count, source amounts
 beside draft money values, and touch-sized commissioner dollar controls.
 The browser test covers the 320px navigation, records, filters and dollar edits.
+
+## Manager rules reference
+
+The lineup links to `/rules`. League navigation links to
+`/leagues/:leagueId/rules` with the same game reference plus the league's
+traditions and configured buy-in when available. Follow the owner-confirmed
+sections of backend RULES.md when updating this reference. The page documents
+existing behavior independently of scoring or roster validation.
+
+The private league home lists active workbook teams that have not joined.
+Their archive pages include career statistics and recorded wins or awards.
+The Lumber History page also lists 2026 season honors and tournament winners,
+with segment filtering. Use the workbook's recorded dates, winners and
+amounts. These results are separate from the live event and season views.

@@ -60,6 +60,10 @@ with sync_playwright() as pw:
     page.goto(base + "/lineup/7")
     first = page.get_by_role("button", name="First", exact=True)
     expect(first).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("link", name="Rules", exact=True).click()
+    expect(page.get_by_role("heading", name="Rosters and tiers")).to_be_visible()
+    page.go_back()
+    expect(first).to_have_attribute("aria-pressed", "true")
     submit = page.get_by_text("Submit Lineup")
     expect(submit).to_be_disabled()
     assert page.evaluate("k => JSON.parse(localStorage.getItem(k)).roster", key) == [0]

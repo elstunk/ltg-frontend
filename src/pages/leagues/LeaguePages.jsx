@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
-import { ArchiveImport, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
+import { ArchiveImport, ArchivedResults, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
+import { GameRules } from "../RulesPage.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -222,6 +223,7 @@ export function LeagueHome() {
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
     <Link to={base + "/finance"}>Finance</Link>
+    <Link to={base + "/rules"}>Rules</Link>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
     {!league ? <Loading result={result} /> : <>
@@ -241,6 +243,13 @@ export function LeagueHome() {
             <Link to={teamPath(league.id, team.id)}>{team.team_name}</Link>
             {team.commissioner && <small>Commissioner</small>}
           </li>)}</ul>
+          {league.archiveTeams?.length > 0 && <>
+            <h3>Historical teams to invite</h3>
+            <ul className="league-list">{league.archiveTeams.map(row => <li key={row.record}>
+              <Link to={base + "/history/teams/" + row.record}>{row.team}</Link>
+              <small>{row.manager} · Not joined</small>
+            </li>)}</ul>
+          </>}
         </Panel>
       </div>
     </>}
@@ -252,7 +261,17 @@ function RecordNavigation({ base, current }) {
     <Link to={base}>League home</Link>
     <Link to={base + "/history"} aria-current={current === "history" ? "page" : undefined}>Lumber History</Link>
     <Link to={base + "/finance"} aria-current={current === "finance" ? "page" : undefined}>Finance</Link>
+    <Link to={base + "/rules"} aria-current={current === "rules" ? "page" : undefined}>Rules</Link>
   </>;
+}
+
+export function LeagueRules() {
+  const { leagueId } = useParams();
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base);
+  return <Frame title="Rules" navigation={result.data && <RecordNavigation base={base} current="rules" />}>
+    {result.data ? <GameRules league={result.data} /> : <Loading result={result} />}
+  </Frame>;
 }
 
 export function LeagueHistory() {
@@ -262,6 +281,25 @@ export function LeagueHistory() {
   return <Frame title="Lumber History" navigation={result.data && <RecordNavigation base={base} current="history" />}>
     {!result.data ? <Loading result={result} /> : result.data.archive ?
       <CareerArchive archive={result.data.archive} base={base} Panel={Panel} /> : <p>No history has been imported.</p>}
+  </Frame>;
+}
+
+export function ArchivedLeagueTeam() {
+  const { leagueId, record } = useParams();
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base + "/history");
+  const archive = result.data?.archive;
+  const career = /^\d+$/.test(record) ? archive?.teams[Number(record)-1] : null;
+  const historicalResults = archive?.results?.filter(row => row.winner === career?.manager);
+  return <Frame title={career?.team || "Historical team"} navigation={result.data && <RecordNavigation base={base} />}>
+    {!result.data ? <Loading result={result} /> : career ? <>
+      <Panel title="Career record">
+        <p className="ltg-muted">{career.manager} · Excel snapshot from {archive.snapshotDate}</p>
+        {career.memberId && <p><Link to={teamPath(leagueId, career.memberId)}>Current team page</Link></p>}
+        <CareerStats career={career} />
+      </Panel>
+      {historicalResults?.length > 0 && <ArchivedResults results={historicalResults} Panel={Panel} />}
+    </> : <p>This historical team is unavailable.</p>}
   </Frame>;
 }
 
@@ -402,6 +440,7 @@ function TeamDetail({ team, path, refresh }) {
       <p className="ltg-muted">Lumber History · Excel snapshot from {team.career.snapshotDate}</p>
       <CareerStats career={team.career} />
     </Panel>}
+    {team.historicalResults?.length > 0 && <ArchivedResults results={team.historicalResults} Panel={Panel} />}
     {team.own && <form className="league-form league-rename" onSubmit={rename}>
       <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
       <button disabled={action.busy}>Rename team</button>{action.notice}

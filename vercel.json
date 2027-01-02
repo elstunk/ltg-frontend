@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/leagues", "destination": "/index.html" },
     { "source": "/season", "destination": "/index.html" },
+    { "source": "/rules", "destination": "/index.html" },
     { "source": "/(research|leaderboard|lineup|auth|leagues)/:path*", "destination": "/index.html" }
   ]
 }

@@ -13,6 +13,8 @@ league = {
     "announcement": "Practice round opens Friday.",
     "commissioner": True,
     "has_history": True,
+    "buy_in_cents": 25000,
+    "archiveTeams": [{"record": 2, "team": "Pending Club", "manager": "Future Manager"}],
     "season": 2099,
     "seasons": [2099],
     "teams": [{"id": 23, "team_name": "The Rams", "commissioner": True},
@@ -36,15 +38,22 @@ settings = {
 }
 career = {"team": "The Rams", "manager": "Sample Manager", "memberId": 23, "active": True,
           "tournaments": 80, "tournamentWins": 12.5, "winRate": .15625, "turkey": 1}
+historical = [{"name": "An Archived Open", "winner": "Future Manager", "date": "2026-04-12", "payoutCents": 27500,
+               "kind": "event", "segment": 2, "major": True},
+              {"name": "Full Season Winner", "winner": "Sample Manager", "date": "2026-08-26", "payoutCents": 25000,
+               "kind": "award", "segment": None, "major": False}]
 archive = {"snapshotDate": "2026-12-30", "teams": [
-    career, {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
+    career, {"team": "Pending Club", "manager": "Future Manager", "active": True,
+             "tournaments": 60, "tournamentWins": 8, "winRate": .133},
+    {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
              "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
-    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "Record", "tournaments": 22}]}
+    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "Record", "tournaments": 22}], "results": historical}
 finance = {"buyInCents": 25000, "awards": [{"name": "Most Wins", "cents": 5000}], "events": [],
            "draftValues": [{"espnId": "111", "name": "Club Classic", "segment": 1, "valueCents": 10000,
                             "sourceEvent": "Old Club Classic", "sourceCents": 10000},
                            {"espnId": "222", "name": "New Open", "segment": 2, "valueCents": None}]}
 team = {"name": "The Rams", "own": True, "hasHistory": True,
+        "historicalResults": [historical[1]],
         "career": {**career, "snapshotDate": archive["snapshotDate"]}, "entries": [{
     "id": 14, "name": "Practice Open", "season": 2099, "segment": 1, "final": True,
     "points": 72.5, "captain": "Tiger Woods",
@@ -114,6 +123,11 @@ with sync_playwright() as pw:
     expect(page.get_by_role("table", name="Segment 1 standings")).to_be_visible()
     played = page.get_by_role("columnheader", name="Played")
     assert played.evaluate("cell => cell.getBoundingClientRect().height < 48")
+    page.get_by_role("link", name="Pending Club").click()
+    expect(page.get_by_role("heading", name="Pending Club")).to_be_visible()
+    expect(page.get_by_text("An Archived Open", exact=True)).to_be_visible()
+    expect(page.get_by_text("Segment 2 · Major", exact=False)).to_be_visible()
+    page.get_by_role("link", name="League home").click()
     fits(page)
     if os.getenv("LEAGUE_SCREENSHOT"):
         page.set_viewport_size({"width": 1280, "height": 950})
@@ -151,6 +165,11 @@ with sync_playwright() as pw:
     expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("12.5")
     page.get_by_role("link", name="Lumber History").click()
     expect(page.get_by_role("heading", name="Salmon Hall of Fame").locator("..")).to_contain_text("22 tournaments")
+    expect(page.get_by_role("heading", name="2026 season results")).to_be_visible()
+    page.get_by_label("Archived tournament segment").select_option("1")
+    expect(page.get_by_text("An Archived Open", exact=True)).to_have_count(0)
+    page.get_by_label("Archived tournament segment").select_option("2")
+    expect(page.get_by_text("An Archived Open", exact=True)).to_be_visible()
     page.get_by_label("Filter career teams").select_option("active")
     expect(page.get_by_role("heading", name="Alumni Team")).to_have_count(0)
     expect(page.get_by_role("link", name="The Rams")).to_be_visible()
@@ -162,6 +181,20 @@ with sync_playwright() as pw:
     expect(page.get_by_text("Not set", exact=True)).to_be_visible()
     expect(page.get_by_text("Club Classic", exact=True)).to_have_count(0)
     fits(page)
+    page.get_by_role("link", name="Rules", exact=True).click()
+    expect(page.get_by_role("heading", name="Rules", exact=True)).to_be_visible()
+    rules = page.get_by_role("navigation", name="Rules contents")
+    rules.get_by_role("link", name="Scoring and captain").click()
+    expect(page).to_have_url(base + league_url + "/rules#scoring")
+    expect(page.get_by_role("region", name="Scoring and captain")).to_contain_text("A 63 scores 14")
+    expect(page.get_by_role("region", name="League traditions and buy-in")).to_contain_text("$250")
+    page.reload()
+    expect(page.get_by_role("heading", name="Golfer availability")).to_be_visible()
+    fits(page)
+    page.goto(base + "/rules")
+    expect(page.get_by_role("heading", name="Schedule and standings")).to_be_visible()
+    expect(page.get_by_role("heading", name="League traditions and buy-in")).to_have_count(0)
+    fits(page)
     assert not errors, errors
-    print("League, career archive, Salmon Hall of Fame and finance passed at 320px")
+    print("League, career archive, Salmon Hall of Fame, finance and rules passed at 320px")
     browser.close()

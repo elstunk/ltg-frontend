@@ -265,6 +265,12 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .finance-segment summary, .league-form details summary { min-height: 44px; align-content: center; cursor: pointer; }
 .finance-segment + .finance-segment { border-top: 1px solid var(--line); }
 .ltg-banner a[aria-current="page"] { text-decoration-thickness: 3px; text-decoration-color: var(--ltg-gold); }
+.rules-topics { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; }
+.rules-topics a { display: inline-flex; align-items: center; min-height: 44px; }
+.rules-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rules-table :is(th, td) { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+.rules-example { padding: 10px; border-radius: 6px; background: var(--ltg-paper); }
+.rules-section li + li { margin-top: 6px; }
 .ltg-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 680px) {
   .league-overview { grid-template-columns: 1fr; gap: 0; }

@@ -281,6 +281,7 @@ function Header({ id, meta }) {
       <nav aria-label="Tournament">
         <Link to={`/research/${encodeURIComponent(id)}`}>Research</Link>
         <Link to={`/leaderboard/${encodeURIComponent(id)}`}>Leaderboard</Link>
+        <Link to="/rules">Rules</Link>
       </nav>
     </header>
   );
