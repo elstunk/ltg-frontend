@@ -177,7 +177,7 @@ with sync_playwright() as pw:
     played = page.get_by_role("columnheader", name="Played")
     assert played.evaluate("cell => cell.getBoundingClientRect().height < 48")
     page.get_by_role("combobox", name="Segment").select_option("2")
-    expect(page.get_by_text("No finalized scores yet.")).to_be_visible()
+    expect(page.get_by_text("No final scores on the board yet.")).to_be_visible()
     page.get_by_role("tab", name="Season", exact=True).click()
     expect(page.get_by_role("table", name="Overall standings")).to_contain_text("72.5")
     expect(page.get_by_role("columnheader", name="Dropped")).to_have_count(0)

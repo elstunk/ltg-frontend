@@ -72,7 +72,7 @@ export function LeagueMessages({ result, loadOlder, publish, teamPath }) {
       {feedback && <p role="alert">{feedback}</p>}
       {result.error && <p role="alert">{result.error.message}</p>}
       {!live && !result.error && <p>Loading messages…</p>}
-      {live && !posts.length && <p>No messages yet.</p>}
+      {live && !posts.length && <p>The clubhouse is quiet. Call your shot for the next tournament.</p>}
       {posts.length > 0 && <ul className="league-messages">
         {posts.map(post => <li key={post.id}>
           <div><Link to={teamPath(post.teamId)}>{post.teamName}</Link>

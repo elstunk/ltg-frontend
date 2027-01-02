@@ -165,7 +165,7 @@ export function LeagueCreator() {
 function Standings({ league, board = 0, limit, logos }) {
   const names = new Map(league.teams.map(team => [team.id, team.team_name]));
   const rows = league.boards[board];
-  if (!rows.length) return <p>No finalized scores yet.</p>;
+  if (!rows.length) return <p>No final scores on the board yet.</p>;
   return <table className="league-standings">
     <caption className="ltg-visually-hidden">{boardNames[board]} standings</caption>
     <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Played</th>
@@ -297,7 +297,7 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
   return <>
     {next && <section className="league-tournament-callout" aria-label={live ? "Tournament in progress" : "Next tournament"}>
       <div>
-        <p className="ltg-muted">{live ? "In progress" : "Next tournament"}</p>
+        <p className="ltg-muted">{live ? "In progress" : "Next on the tee"}</p>
         <h3>{next.name}</h3>
         {!live && <p>{next.startsAt ? <>Lineup deadline <time dateTime={next.startsAt}>
           {new Date(next.startsAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
@@ -314,9 +314,11 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
           <LeagueStandingTabs league={league} logos={badges?.logos} params={params} setParams={setParams} />}
       </Panel>
       <div className="league-side">
-        <Panel title="Commissioner’s board"><p className="league-announcement">{league.announcement || "No announcement yet."}</p></Panel>
+        <Panel title="From the commissioner">
+          <p className="league-announcement">{league.announcement || "Nothing pinned to the board yet."}</p>
+        </Panel>
         {!compact && league.has_practice && <Panel title="Practice replay">
-          <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
+          <p>Take a practice lap at Augusta. Build a lineup and replay the 2026 Masters against 11 sample teams.</p>
           <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
         </Panel>}
         {!compact && <GolfNews />}
