@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TeamScorecard from "../lineup/TeamScorecard.jsx";
+import RosterComparison from "./RosterComparison.jsx";
 
 const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
@@ -14,7 +15,7 @@ function replayCards(game, golfers, roster, starters, captain) {
   }));
 }
 
-function PracticeStandings({ game, golfers }) {
+function PracticeStandings({ game, golfers, compare }) {
   const own = game.leaderboard.find(team => team.id === 0);
   return <section className="league-panel practice-standings">
     <h2>{game.finished ? "Final standings" : "Standings after round " + game.played}</h2>
@@ -32,6 +33,8 @@ function PracticeStandings({ game, golfers }) {
             <p>{team.daily.map((score,index) => `R${index+1} ${points(score)}`).join(" · ")}</p>
             <ul>{team.roster.map(pick => <li key={pick.id}>{golfers[pick.id].name} · {pick.starter ? "Started this round" : "Bench"}{pick.captain && " · Captain"}</li>)}</ul>
           </details>
+          {team.id !== 0 && <button type="button" className="practice-compare-button" onClick={() => compare(team.id)}
+            aria-label={"Compare with " + team.name}>Compare</button>}
         </li>)}
       </ol>
     </div>
@@ -149,6 +152,9 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [showLineup,setShowLineup] = useState(!initial.played);
+  const [opponentId,setOpponentId] = useState("");
+  const [compareKey,setCompareKey] = useState(0);
+  const comparisonHeading = useRef(null);
   const golfers = Object.fromEntries(game.golfers.map(golfer => [golfer.id,golfer]));
   async function update(action) {
     setBusy(true);
@@ -157,11 +163,18 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
       const next = await action();
       setGame(next);
       setShowLineup(!next.played);
+      if (!next.played) setOpponentId("");
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
+  }
+  function compareWith(id) {
+    setOpponentId(String(id));
+    setCompareKey(key => key+1);
+    // Wait for the comparison to reset its first team to the user's team.
+    requestAnimationFrame(() => comparisonHeading.current?.focus());
   }
 
   return <>
@@ -172,6 +185,7 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
         <p className="ltg-muted">You control when each round starts. Replay points stay here.</p>
         {game.played > 0 && !game.finished && !showLineup &&
           <button className="league-primary" onClick={() => setShowLineup(true)}>Set round {game.played+1} lineup</button>}
+        {game.played > 0 && <p><a href="#practice-compare">Compare rosters</a></p>}
         {game.finished && <>
           <p><a href={game.source}>View the historical tournament result</a></p>
           <button disabled={busy} onClick={() => update(() => reset({version:game.version}))}>Replay from round 1</button>
@@ -183,7 +197,12 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
       play={body => update(() => advance(body))} busy={busy} error={error} />}
     {game.finished && <TeamScorecard roster={replayCards(game,golfers,game.roster,game.starters,game.captain)}
       heading="Final lineup" note="Hover or tap Stats for each golfer’s practice points." />}
-    {game.played > 0 && <PracticeStandings game={game} golfers={golfers} />}
+    {game.played > 0 && <>
+      <PracticeStandings game={game} golfers={golfers} compare={compareWith} />
+      <RosterComparison key={compareKey} ownTeamId={0} panelId="practice-compare" headingRef={comparisonHeading}
+        opponentId={opponentId} setOpponentId={setOpponentId} note={`Round ${game.played} lineup · Points through round ${game.played}`}
+        teams={game.leaderboard.map(team => ({...team,roster:team.roster.map(pick => ({...golfers[pick.id],...pick}))}))} />
+    </>}
     <p><Link to={leaguePath}>Return to your league</Link></p>
   </>;
 }

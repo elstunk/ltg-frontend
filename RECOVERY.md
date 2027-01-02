@@ -307,3 +307,12 @@ uses the Lumber Yard scorecard style with layout ideas from the screenshots
 of Splash Sports provided by the owner. The DraftKings mobile screenshot
 informed the at-a-glance stat line beside each golfer's name. Show earned
 replay points or an available roster stat in that spot.
+
+### Roster comparisons
+
+Practice standings link directly to any sample team's matchup. The league
+has a Compare rosters page for scheduled league tournaments. The same
+two-column view groups golfers by tier, labels starters and captains, and
+lets managers focus on shared or different picks. It shows posted golfer
+points and team totals when available. League opponents' picks remain
+hidden until first tee.

@@ -177,6 +177,17 @@ try:
         expect(page.get_by_role('heading',name='Standings after round 1')).to_be_visible()
         expect(page.locator('.practice-board > li')).to_have_count(12)
         expect(page.locator('.practice-board > li[data-own=true]')).to_contain_text('My Practice Team')
+        compare = page.get_by_role('button',name='Compare with ',exact=False).first
+        compare.click()
+        expect(page.locator('#practice-compare h2')).to_be_focused()
+        expect(page.get_by_label('First team').locator('option:checked')).to_have_text('My Practice Team (your team)')
+        comparison = page.locator('.compare-table')
+        expect(comparison.get_by_role('rowgroup').filter(has_text='Tier A')).to_be_visible()
+        expect(comparison.get_by_text('Captain',exact=False).first).to_be_visible()
+        expect(comparison.get_by_text('total pts',exact=False)).to_have_count(2)
+        page.get_by_label('Show',exact=True).select_option('different')
+        expect(comparison.get_by_text('Shared pick',exact=False)).to_have_count(0)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.reload()
         expect(page.get_by_role('heading',name='Standings after round 1')).to_be_visible()
         for round in [2,3,4]:

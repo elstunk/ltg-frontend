@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
+import RosterComparison from "./RosterComparison.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -222,6 +223,7 @@ export function LeagueHome() {
   const league = result.data;
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
+    <Link to={base + "/compare" + (season ? "?season=" + season : "")}>Compare rosters</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
@@ -289,6 +291,44 @@ export function LeaguePractice() {
     {result.data ? <PracticeReplay initial={result.data} leaguePath={base}
       advance={body => leagueApi(path + "/round", {method:"POST",body})}
       reset={body => leagueApi(path + "/reset", {method:"POST",body})} /> : <Loading result={result} />}
+  </Frame>;
+}
+
+export function LeagueCompare() {
+  const { leagueId } = useParams();
+  const [params,setParams] = useSearchParams();
+  const [opponentId,setOpponentId] = useState("");
+  const base = leaguePath(leagueId);
+  const season = params.get("season");
+  const leagueResult = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
+  const league = leagueResult.data;
+  const requested = params.get("event");
+  const event = league?.events.find(row => String(row.id) === requested) ??
+    league?.events.find(row => row.startsAt && Date.parse(row.startsAt) <= Date.now() && !row.final) ??
+    league?.events.filter(row => row.final).at(-1) ?? league?.events[0];
+  const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
+  const data = result.data;
+
+  return <Frame title="Compare rosters" navigation={<Link to={base}>League home</Link>}>
+    {!league ? <Loading result={leagueResult} /> : <>
+      <div className="compare-controls">
+        {league.seasons.length > 1 && <label>Season<select aria-label="Season" value={league.season} onChange={e => setParams({season:e.target.value})}>
+          {league.seasons.map(year => <option key={year}>{year}</option>)}
+        </select></label>}
+        {event && <label>Tournament<select aria-label="Tournament" value={event.id} onChange={e =>
+          setParams({event:e.target.value,...(season ? {season} : {})})}>
+          {league.events.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+        </select></label>}
+      </div>
+      {!event ? <p>League roster comparisons appear after first tee. {league.has_practice &&
+        <Link to={base + "/practice"}>Try it in practice</Link>}</p> :
+        !data ? <Loading result={result} /> : !data.revealed ?
+          <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
+          <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
+            opponentId={opponentId} setOpponentId={setOpponentId}
+            note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +
+              (data.final ? " · Final points" : data.scoredRounds ? ` · Points through round ${data.scoredRounds}` : " · No points posted yet")} />}
+    </>}
   </Frame>;
 }
 
@@ -441,7 +481,7 @@ function GolferHistory({ entries }) {
   </Panel>;
 }
 
-function TeamDetail({ team, path, refresh }) {
+function TeamDetail({ team, base, path, refresh }) {
   const [year, setYear] = useState("");
   const [segment, setSegment] = useState("");
   const action = useAction();
@@ -481,6 +521,7 @@ function TeamDetail({ team, path, refresh }) {
         <p><Link to={(entry.final ? "/leaderboard/" : team.own ? "/lineup/" : "/research/") + entry.id}>
           {entry.final ? "Tournament leaderboard" : team.own ? "View my lineup" : "Tournament research"}
         </Link></p>
+        <p><Link to={base + "/compare?event=" + entry.id + "&season=" + entry.season}>Compare tournament rosters</Link></p>
       </details>)}</div> : <p>{team.own ? "No saved lineups in your league’s events yet." : "Other teams’ picks appear after first tee."}</p>}
     </Panel>
   </>;
@@ -493,6 +534,6 @@ export function LeagueTeam() {
   const base = leaguePath(leagueId);
   return <Frame title={result.data?.name || "Team"} navigation={result.data?.hasHistory ?
     <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}>
-    {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} path={path} refresh={result.refresh} />}
+    {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} base={base} path={path} refresh={result.refresh} />}
   </Frame>;
 }

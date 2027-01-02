@@ -62,6 +62,15 @@ team = {"name": "The Rams", "own": True, "hasHistory": True,
                        "captainExtra": 8.5, "roundPoints": 17.5, "finishBonus": 25}],
 }]}
 errors = []
+shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
+comparisons = {league_url + "/tournaments/14/rosters": {
+    "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
+    "teams": [{"id": 23, "name": "The Rams", "total": 40, "roster": [shared_golfer]},
+              {"id": 24, "name": "Fairway Crew", "total": 28, "roster": [
+                  {**shared_golfer, "captain": True, "points": 21.25},
+                  {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False}]}]},
+    league_url + "/tournaments/16/rosters": {
+        "name": "Lumber Yard Invitational", "revealed": False, "teams": []}}
 
 
 def respond(route):
@@ -72,6 +81,7 @@ def respond(route):
             "leagues": [summary], "invitations": []}, league_url: league,
             league_url + "/settings": settings, team_url: team, league_url + "/history": {"archive": archive},
             league_url + "/finance": finance}
+        replies.update(comparisons)
         if path not in replies:
             errors.append(path)
             return route.abort()
@@ -195,6 +205,17 @@ with sync_playwright() as pw:
     expect(page.get_by_role("heading", name="Schedule and standings")).to_be_visible()
     expect(page.get_by_role("heading", name="League traditions and buy-in")).to_have_count(0)
     fits(page)
+    page.goto(base + league_url)
+    page.get_by_role("link", name="Compare rosters", exact=True).click()
+    matchup = page.locator(".compare-table")
+    expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_be_visible()
+    expect(matchup.get_by_text("Shared Golfer", exact=True)).to_have_count(2)
+    page.get_by_label("Show", exact=True).select_option("shared")
+    expect(matchup.get_by_text("Different Golfer", exact=True)).to_have_count(0)
+    fits(page)
+    page.get_by_label("Tournament", exact=True).select_option("16")
+    expect(page.get_by_text("Rosters for Lumber Yard Invitational are revealed after first tee.", exact=False)).to_be_visible()
+    expect(matchup).to_have_count(0)
     assert not errors, errors
     print("League, career archive, Salmon Hall of Fame, finance and rules passed at 320px")
     browser.close()
