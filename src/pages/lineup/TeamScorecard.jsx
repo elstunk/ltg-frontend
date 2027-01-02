@@ -41,6 +41,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("all");
   const [sort,setSort] = useState("name");
+  const [showStats,setShowStats] = useState(false);
   const [profileId,setProfileId] = useState(null);
   const [reviewing,setReviewing] = useState(Boolean(guided && roster.length === 8));
   const slot = { tier, starting:initialSlot.starting };
@@ -143,7 +144,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
       onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
     <div className="lineup-picker-controls">
       <label>Filter golfers<select value={filter} onChange={event => setFilter(event.target.value)}>
-        <option value="all">{guided ? "All golfers in tier" : "All eligible"}</option><option value="roster">On my roster</option>
+        <option value="all">{guided ? "All in tier" : "All eligible"}</option><option value="roster">On my roster</option>
         <option value="field">{guided ? "Available to select" : "Not on my roster"}</option>
       </select></label>
       <label>Sort golfers<select value={sort} onChange={event => setSort(event.target.value)}>
@@ -151,12 +152,18 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
         {availableSorts.map(([key,name]) => <option key={key} value={key}>{name}</option>)}
       </select></label>
     </div>
-    {shown.length ? <><p className="lineup-scroll-hint ltg-muted">Scroll sideways to see all stats.</p>
-    <div className="lineup-picker-scroll" role="region" aria-label="Golfer stats and selection" tabIndex={0}>
-      <table className="lineup-picker-table">
+    {shown.length ? <>
+    <div className="lineup-stat-toggle">
+      <button type="button" className="ltg-compact" aria-controls="lineup-player-table"
+        onClick={() => setShowStats(value => !value)}>{showStats ? "Quick picks" : "Show all stats"}</button>
+      <small>{showStats ? "Swipe across for more stats." : "Tap a golfer for details."}</small>
+    </div>
+    <p className="lineup-scroll-hint ltg-muted">Scroll sideways to see all stats.</p>
+    <div className="lineup-picker-scroll" data-stats={showStats} role="region" aria-label="Golfer stats and selection" tabIndex={0}>
+      <table className="lineup-picker-table" id="lineup-player-table">
         <thead><tr>
           <th scope="col">Golfer</th><th scope="col" title="Segment starts used or reserved">Starts</th>
-          {pickerColumns.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
+          {pickerColumns.map(([key,label]) => <th key={key} scope="col" className="lineup-stat-column">{label}</th>)}
           <th scope="col"><span className="practice-score-label">Action</span></th>
         </tr></thead>
         <tbody>{shown.map(golfer => <tr key={golfer.id} onClick={event => {
@@ -175,7 +182,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided }
             </span>
           </th>
           <td>{golfer.starts == null ? "—" : `${golfer.starts}/3`}</td>
-          {pickerColumns.map(([key]) => <td key={key}>{golfer.rowStats?.[key] ?? "—"}</td>)}
+          {pickerColumns.map(([key]) => <td key={key} className="lineup-stat-column">{golfer.rowStats?.[key] ?? "—"}</td>)}
           <td>{guided && golfer.onRoster ?
             <button type="button" aria-label={`Remove ${golfer.name}`} disabled={guided.busy || golfer.canRemove === false}
               onClick={() => guided.remove(golfer.id)}>Remove</button> :

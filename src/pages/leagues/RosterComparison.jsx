@@ -77,6 +77,7 @@ function GolferSlot({ golfer, role, shared }) {
 export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos, rivalry }) {
   const [leftId,setLeftId] = useState("");
   const [filter,setFilter] = useState("all");
+  const [scoreFocus,setScoreFocus] = useState("total");
   if (teams.length < 2) return <section className="league-panel">
     <h2>Compare rosters</h2><div className="league-panel-body"><p>Two submitted rosters are needed to compare.</p></div>
   </section>;
@@ -87,7 +88,19 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
   const shared = new Set(left.roster.filter(golfer => right.roster.some(pick => pick.id === golfer.id)).map(golfer => golfer.id));
   const included = golfer => filter === "all" || shared.has(golfer.id) === (filter === "shared");
   const options = team => <option key={team.id} value={team.id}>{team.name}{team.id === ownTeamId ? " (your team)" : ""}</option>;
-  const margin = Number.isFinite(left.total) && Number.isFinite(right.total) ? left.total - right.total : null;
+  const rounds = [0,1,2,3].filter(index =>
+    [left,right].some(team => Number.isFinite(team.daily?.[index])));
+  const focusedRound = rounds.includes(scoreFocus) ? scoreFocus : null;
+  const score = team => focusedRound===null ? team.total : team.daily?.[focusedRound];
+  const margin = [left,right].every(team => Number.isFinite(score(team))) ? score(left)-score(right) : null;
+  const leadLabel = team => {
+    if (!Number.isFinite(margin) || margin===0) return null;
+    const ahead = (team.id===left.id) === (margin>0);
+    const gap = Math.abs(margin);
+    return <span className="compare-edge" data-ahead={ahead}>
+      {points(gap)} {gap===1 ? "pt" : "pts"} {ahead ? "ahead" : "back"}
+    </span>;
+  };
   return <section className="league-panel roster-compare" id={panelId}>
     <h2 ref={headingRef} tabIndex={-1}>Compare rosters</h2>
     <div className="league-panel-body">
@@ -107,15 +120,24 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
           <option value="shared">Shared picks</option>
         </select></label>
       </div>
-      {margin != null && <p className="compare-margin">{margin === 0 ? "Tied on points" :
-        <><strong>{margin > 0 ? left.name : right.name}</strong> leads by {points(Math.abs(margin))} pts</>}</p>}
+      {rounds.length > 0 && <div className="compare-focus" role="group" aria-label="Score comparison period">
+        <button type="button" aria-pressed={focusedRound===null} onClick={() => setScoreFocus("total")}>Total</button>
+        {rounds.map(index => <button type="button" key={index} aria-label={`Compare Round ${index+1}`}
+          aria-pressed={focusedRound===index} onClick={() => setScoreFocus(index)}>R{index+1}</button>)}
+      </div>}
+      {(margin!=null || focusedRound!==null) && <p className="compare-margin" role="status">
+        {focusedRound!==null && <span>Round {focusedRound+1} · </span>}
+        {margin==null ? "Waiting for both round scores." : margin===0 ? "Tied on points" :
+          <><strong>{margin>0 ? left.name : right.name}</strong> leads by {points(Math.abs(margin))} {Math.abs(margin)===1 ? "pt" : "pts"}</>}
+      </p>}
       {rivalry?.(left,right)}
       <table className="compare-table">
         <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
           <span className="team-badge-name"><TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span></span>
           {team.total != null && <small><strong>{points(team.total)}</strong> total pts</small>}
+          {leadLabel(team)}
           {team.daily?.length > 0 && <span className="compare-team-rounds">
-            {[0,1,2,3].map(index => <span key={index}>R{index+1}<b>{points(team.daily[index])}</b></span>)}
+            {[0,1,2,3].map(index => <span key={index} data-focus={index===focusedRound}>R{index+1}<b>{points(team.daily[index])}</b></span>)}
           </span>}
         </th>)}</tr></thead>
         {tiers.map(tier => <tbody key={tier}>

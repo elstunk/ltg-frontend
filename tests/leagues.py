@@ -40,14 +40,14 @@ settings = {
                 "editable": True, "selected": False}],
 }
 career = {"team": "The Rams", "manager": "Sample Manager", "memberId": 23, "active": True,
-          "tournaments": 80, "tournamentWins": 12.5, "winRate": .15625, "turkey": 1, "powerRating": 142.5}
+          "tournaments": 80, "tournamentWins": 12.5, "lastTournamentWin": 0, "winRate": .15625, "turkey": 1, "powerRating": 142.5}
 historical = [{"name": "An Archived Open", "winner": "Future Manager", "date": "2026-04-12", "payoutCents": 27500,
                "kind": "event", "segment": 2, "major": True},
               {"name": "Full Season Winner", "winner": "Sample Manager", "date": "2026-08-26", "payoutCents": 25000,
                "kind": "award", "segment": None, "major": False}]
 archive = {"snapshotDate": "2026-12-30", "teams": [
     career, {"team": "Pending Club", "manager": "Future Manager", "active": True,
-             "tournaments": 60, "tournamentWins": 8, "winRate": .133},
+             "tournaments": 80, "tournamentWins": 8, "winRate": .1, "lastTournamentWin": 71},
     {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
              "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
     "salmonHallOfFame": [{"manager": "Sample Manager", "status": "ACTIVE", "tournaments": 22, "startedOn": "2026-01-20"},
@@ -291,6 +291,16 @@ with sync_playwright() as pw:
     expect(stats.get_by_text("Active streak")).to_be_visible()
     expect(stats.get_by_text("Jan 20, 2026 to Active", exact=True)).to_be_visible()
     expect(stats.get_by_text("Apr 20, 2025 to Aug 26, 2025", exact=True)).to_be_visible()
+    stats.get_by_role("button", name="Current Loser", exact=True).click()
+    drought = stats.locator(".salmon-chart")
+    expect(drought.get_by_role("listitem").first).to_contain_text("71 tournaments")
+    expect(drought.get_by_role("listitem").last).to_contain_text("0 tournaments")
+    assert drought.get_by_role("listitem").first.evaluate(
+        "row => row.style.getPropertyValue('--drought-end')") == "var(--drought-salmon)"
+    assert drought.get_by_role("listitem").last.evaluate(
+        "row => row.style.getPropertyValue('--drought-start')") == "var(--drought-green)"
+    stats.get_by_role("button", name="Hall of Fame", exact=True).click()
+    expect(stats.get_by_text("Active streak")).to_be_visible()
     expect(stats.get_by_role("heading", name="Power rankings")).to_be_visible()
     expect(stats.get_by_text("142.5")).to_be_visible()
     expect(stats.get_by_role("link", name="The Rams")).to_have_attribute("href", team_url)
@@ -410,6 +420,13 @@ with sync_playwright() as pw:
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_be_visible()
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False).locator(".team-badge img")).to_have_count(1)
     expect(matchup.get_by_role("columnheader", name="Fairway Crew", exact=False).locator(".team-badge")).to_have_text("FC")
+    expect(matchup.get_by_role("columnheader", name="Fairway Crew", exact=False)).to_contain_text("12 pts back")
+    page.get_by_role("button", name="Compare Round 3", exact=True).click()
+    expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_contain_text("1 pt back")
+    expect(matchup.get_by_role("columnheader", name="Fairway Crew", exact=False)).to_contain_text("1 pt ahead")
+    expect(matchup.locator(".compare-team-rounds [data-focus=true]")).to_have_count(2)
+    expect(matchup.get_by_text("total pts", exact=False)).to_have_count(2)
+    page.get_by_role("group", name="Score comparison period").get_by_role("button", name="Total").click()
     names = matchup.locator('.compare-golfer > div:first-child > strong')
     expect(names.filter(has_text="Shared Golfer")).to_have_count(2)
     expect(matchup.locator('tr[data-role="Starter"]').first).to_contain_text("Shared Golfer")

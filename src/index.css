@@ -1014,3 +1014,91 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .clubhouse-nav[open] { width: 100%; }
   .clubhouse-nav > div { position: static; box-shadow: none; }
 }
+
+:root {
+  --drought-green: #528447;
+  --drought-amber: #c79c59;
+  --drought-salmon: #bd594f;
+  --salmon-ink: #782b24;
+  --salmon-paper: #f8dcd4;
+}
+.drought-legend { display: flex; align-items: center; gap: 5px 8px; margin: 6px 0 12px; font-size: .76rem; color: #435344; }
+.drought-legend-ramp {
+  flex: 1 1 56px;
+  min-width: 26px;
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg,var(--drought-green),var(--drought-amber),var(--drought-salmon));
+}
+.ltg-page .salmon-view-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); margin-bottom: 10px; }
+#salmon-hall h3 { margin: 0; font: 700 1.05rem Georgia,serif; }
+.salmon-chart li,
+.drought-figure { --drought-tone: color-mix(in srgb,var(--drought-start),var(--drought-end) var(--drought-heat)); }
+.salmon-chart .career-chart-fill { background: var(--drought-tone,var(--drought-salmon)); }
+.salmon-chart [data-active="true"]:not(.career-chart-fill) { color: var(--salmon-ink); }
+.league-figures .drought-figure,
+.drought-pill {
+  background: color-mix(in srgb,var(--ltg-paper) 82%,var(--drought-tone));
+  border-inline-start: 3px solid var(--drought-tone);
+}
+.drought-pill { padding: .25rem .4rem; border-radius: 4px; }
+
+.lineup-stat-toggle { display: none; }
+@media (max-width: 600px) {
+  .lineup-stat-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 6px;
+  }
+  .lineup-stat-toggle small { color: #435344; }
+  .lineup-stat-toggle + .lineup-scroll-hint { display: none; }
+  .lineup-picker-scroll[data-stats="false"] .lineup-stat-column { display: none; }
+  .lineup-picker-scroll[data-stats="false"] .lineup-picker-table { min-width: 0; table-layout: auto; }
+  .lineup-picker-scroll[data-stats="false"] th[scope="row"] { width: auto; }
+  .lineup-picker-scroll[data-stats="false"] th[scope="row"] button { overflow-wrap: normal; }
+  .lineup-picker-scroll[data-stats="true"] th[scope="row"] { min-width: 110px; }
+}
+
+.compare-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.ltg-page .compare-focus button {
+  flex: 1 1 2rem;
+  padding-inline: 5px;
+  font-size: .84rem;
+}
+.ltg-page .compare-focus button[aria-pressed="true"] {
+  color: var(--ltg-paper);
+  background: var(--ltg-forest);
+}
+.compare-edge {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--salmon-paper);
+  color: var(--salmon-ink);
+  font-size: .76rem;
+}
+.compare-edge[data-ahead="true"] {
+  background: #deecdb;
+  color: #21452c;
+}
+.compare-team-rounds [data-focus="true"] {
+  border-radius: 3px;
+  color: #253922;
+  background: #eedba5;
+  border-top-color: #dabf68;
+}
+.salmon-chart .drought-value {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb,var(--ltg-paper) 75%,var(--drought-tone));
+}
+.lineup-picker-table thead .practice-score-label { color: inherit; }

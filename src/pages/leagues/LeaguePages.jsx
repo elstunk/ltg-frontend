@@ -503,7 +503,8 @@ export function LeagueHome() {
   const report = useLeagueData(latest ? base + "/tournaments/" + latest.id + "/rosters" : null);
   const history = useLeagueData(league?.has_history ? base + "/history" : null);
   const archive = history.data?.archive;
-  const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking);
+  const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking ||
+    archive?.teams.some(row => row.active && Number.isFinite(row.lastTournamentWin)));
   return <Frame title={league?.name || "League"} home navigation={league && <>
     <Link to={teamPath(leagueId,league.team_id)}>My team</Link>
     <a href="#league-standings">Standings</a>

@@ -12,6 +12,26 @@ const careerEventDate = new Intl.DateTimeFormat("en-US", {month:"short",day:"num
 const resultSeason = row => String(row.season ?? row.date.slice(0,4));
 const segmentLabel = segment => segment === "Covid" ? "COVID events" : `Segment ${segment}`;
 
+// Current Loser, Last Tourney Win. The workbook's red endpoint is 71 events.
+const salmonThreshold = 71;
+
+function droughtTone(tournaments) {
+  if (!Number.isFinite(tournaments)) return undefined;
+  const heat = Math.max(0,Math.min(1,tournaments/salmonThreshold));
+  return {
+    "--drought-heat":(100*(heat<=.5 ? heat*2 : (heat-.5)*2))+"%",
+    "--drought-start":heat<=.5 ? "var(--drought-green)" : "var(--drought-amber)",
+    "--drought-end":heat<=.5 ? "var(--drought-amber)" : "var(--drought-salmon)"
+  };
+}
+
+function DroughtLegend() {
+  return <div className="drought-legend">
+    <span>Recent win</span><span className="drought-legend-ramp" aria-hidden="true" />
+    <span>Turning salmon <strong>{salmonThreshold}+</strong></span>
+  </div>;
+}
+
 export function CareerStats({ career }) {
   const data = [
     ["Tournaments",amount(career.tournaments)], ["Wins",amount(career.tournamentWins)],
@@ -23,7 +43,10 @@ export function CareerStats({ career }) {
   ];
   return <dl className="league-figures archive-figures">
     {data.map(([label,value]) =>
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      <div key={label} className={label==="Since last win" && Number.isFinite(career.lastTournamentWin) ? "drought-figure" : undefined}
+        style={label==="Since last win" ? droughtTone(career.lastTournamentWin) : undefined}>
+        <dt>{label}</dt><dd>{value}</dd>
+      </div>)}
   </dl>;
 }
 
@@ -31,15 +54,15 @@ function careerTeamPath(base, row, record) {
   return row.memberId ? base + "/teams/" + row.memberId : base + "/history/teams/" + record;
 }
 
-function RankingChart({ rows, max, baseline }) {
-  return <ol className="career-chart">
-    {rows.map(row => <li key={row.key}>
+function RankingChart({ rows, max, baseline, drought = false }) {
+  return <ol className={drought ? "career-chart salmon-chart" : "career-chart"}>
+    {rows.map(row => <li key={row.key} style={drought ? droughtTone(row.score) : undefined}>
       <div className="career-chart-label">
         <div>{row.path ? <Link to={row.path}>{row.name}</Link> : <strong>{row.name}</strong>}
           {row.status && <small data-active={row.active}>{row.status}</small>}
           {row.detail && <small className="ltg-muted">{row.detail}</small>}
         </div>
-        <strong>{row.value}</strong>
+        <strong className={drought ? "drought-value" : undefined}>{row.value}</strong>
       </div>
       <div className="career-chart-track" aria-hidden="true">
         <span className="career-chart-fill" data-active={row.active} style={{ width:(100 * row.score / max) + "%" }} />
@@ -50,24 +73,41 @@ function RankingChart({ rows, max, baseline }) {
 }
 
 export function CareerCharts({ archive, base, Panel }) {
+  const [salmonView,setSalmonView] = useState("hall");
   const teams = archive.teams.map((row,index) => ({ ...row, record:index + 1 }));
   const streaks = archive.salmonHallOfFame;
+  const current = teams.filter(row => row.active && Number.isFinite(row.lastTournamentWin))
+    .sort((a,b) => b.lastTournamentWin-a.lastTournamentWin || a.team.localeCompare(b.team));
   const power = archive.powerRanking;
   const ratings = power ? teams.filter(row => row.active && Number.isFinite(row.powerRating))
-    .sort((a,b) => b.powerRating - a.powerRating || a.team.localeCompare(b.team)) : [];
-  if (!streaks.length && !ratings.length) return null;
+    .sort((a,b) => b.powerRating-a.powerRating || a.team.localeCompare(b.team)) : [];
+  const salmonRows = salmonView==="current" ? current.map(row => ({
+    key:row.record,name:row.manager || row.team,path:careerTeamPath(base,row,row.record),score:row.lastTournamentWin,
+    value:amount(row.lastTournamentWin)+" tournaments",detail:row.manager ? row.team : null
+  })) : streaks.map((row,index) => {
+    const team = teams.find(team => team.manager === row.manager);
+    const active = activeRecord(row);
+    const start = row.startedOn && careerEventDate.format(new Date(row.startedOn));
+    const end = row.endedOn && careerEventDate.format(new Date(row.endedOn));
+    return {
+      key:index,name:row.manager,path:team && careerTeamPath(base,team,team.record),score:row.tournaments,
+      value:amount(row.tournaments)+" tournaments",active,
+      detail:start ? start+" to "+(active ? "Active" : end || "date unavailable") : "Dates unavailable",
+      status:active ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak"
+    };
+  });
+  if (!streaks.length && !current.length && !ratings.length) return null;
   return <div className="league-overview career-charts">
-    {!!streaks.length && <Panel title="Salmon Hall of Fame" id="salmon-hall">
-      <RankingChart max={Math.max(1,...streaks.map(row => row.tournaments))} rows={streaks.map((row,index) => {
-        const team = teams.find(team => team.manager === row.manager);
-        const active = activeRecord(row);
-        const start = row.startedOn && careerEventDate.format(new Date(row.startedOn));
-        const end = row.endedOn && careerEventDate.format(new Date(row.endedOn));
-        return { key:index, name:row.manager, path:team && careerTeamPath(base,team,team.record), score:row.tournaments,
-          value:amount(row.tournaments) + " tournaments", active,
-          detail:start ? start + " to " + (active ? "Active" : end || "date unavailable") : "Dates unavailable",
-          status:active ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak" };
-      })} />
+    {!!(streaks.length || current.length) && <Panel title="Salmon Hall of Fame" id="salmon-hall">
+      <div className="tournament-view-tabs salmon-view-tabs" role="group" aria-label="Salmon records">
+        <button type="button" aria-pressed={salmonView==="hall"} onClick={() => setSalmonView("hall")}>Hall of Fame</button>
+        <button type="button" aria-pressed={salmonView==="current"} onClick={() => setSalmonView("current")}>Current Loser</button>
+      </div>
+      <h3>{salmonView==="current" ? "Tournaments since last win" : "Longest winless streaks"}</h3>
+      <DroughtLegend />
+      {salmonRows.length>0 ? <RankingChart drought rows={salmonRows}
+        max={Math.max(1,...salmonRows.map(row => row.score))} /> :
+        <p>{salmonView==="current" ? "No current winless counts are on record." : "No Hall of Fame streaks are on record."}</p>}
     </Panel>}
     {!!ratings.length && <Panel title="Power rankings" id="power-rankings">
       <p className="ltg-muted">Last {power.lookbackMonths} months through {careerEventDate.format(new Date(power.asOf))}. The line at 100 marks league-average performance.</p>
@@ -90,7 +130,7 @@ export function CareerArchive({ archive, base, Panel }) {
     <nav className="rules-topics" aria-label="Lumber History contents">
       <a href="#career-records">Career records</a>
       {archive.results?.length > 0 && <a href="#archive-results">Results and awards</a>}
-      {archive.salmonHallOfFame.length > 0 && <a href="#salmon-hall">Salmon Hall of Fame</a>}
+      {(archive.salmonHallOfFame.length > 0 || archive.teams.some(row => row.active && Number.isFinite(row.lastTournamentWin))) && <a href="#salmon-hall">Salmon Hall of Fame</a>}
       {archive.powerRanking && <a href="#power-rankings">Power rankings</a>}
     </nav>
     <StatStrip label="Lumber History statistics" stats={[
@@ -117,7 +157,10 @@ export function CareerArchive({ archive, base, Panel }) {
         <details>
           <summary><span><strong>{row.team}</strong>
             <small>{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</small>
-          </span><span><b>{amount(row.tournamentWins)}</b> wins</span></summary>
+          </span>{sort==="lastTournamentWin" && Number.isFinite(row.lastTournamentWin) ?
+            <span className="drought-figure drought-pill" style={droughtTone(row.lastTournamentWin)}>
+              <b>{amount(row.lastTournamentWin)}</b> since last win
+            </span> : <span><b>{amount(row.tournamentWins)}</b> wins</span>}</summary>
           <div className="career-detail">
             <CareerStats career={row} />
             <Link to={careerTeamPath(base,row,row.record)}>Open team record</Link>
