@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
@@ -10,6 +10,7 @@ import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
 import { BenchReport, ChalkWatch, LumberReport, RivalryResults } from "./LeagueNotebook.jsx";
 import { CupCard, SegmentScorecard, StartBudget, SundayScenarios, ThisWeek } from "./LeagueExtras.jsx";
+import { MakeTheCall, roundLead, TournamentPulse } from "./TournamentPulse.jsx";
 import PageHeader, { formatEventDate } from "../PageHeader.jsx";
 import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
@@ -56,8 +57,23 @@ function useLeagueData(path) {
     });
     return () => controller.abort();
   }, [path, attempt]);
-  return { ...(result?.path === path && (result.attempt === attempt || result.data) ? result : {}),
-    refresh: () => setAttempt(i => i + 1) };
+  const refresh = useCallback(() => setAttempt(i => i + 1), []);
+  return { ...(result?.path === path && (result.attempt === attempt || result.data) ? result : {}), refresh };
+}
+
+function useTournamentPolling(active,refresh) {
+  useEffect(() => {
+    if (!active) return;
+    const check = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = setInterval(check,60000);
+    document.addEventListener("visibilitychange",check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",check);
+    };
+  },[active,refresh]);
 }
 
 function Frame({ title, children, navigation, logo }) {
@@ -191,6 +207,7 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
   const base = leaguePath(league.id);
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
   const data = result.data;
+  useTournamentPolling(Boolean(event && !event.final && !data?.final),result.refresh);
   const teams = data?.revealed ? [...data.teams].sort((a,b) =>
     (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)) : [];
   const ownSubmitted = teams.some(team => team.id === data.ownTeamId);
@@ -205,6 +222,8 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
       </select></label>
       {teams.length > 1 && <Link className="league-compare-action" to={comparePath()}>Compare rosters</Link>}
     </div>
+    {data?.revealed && <TournamentPulse key={"pulse-" + event.id} data={data} comparePath={comparePath}
+      scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />}
     {!data ? <Loading result={result} /> : !data.revealed ?
       <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
       !teams.length ? <p>No lineups submitted for this tournament.</p> :
@@ -243,6 +262,62 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
         <ChalkWatch data={data} />
         {Object.hasOwn(data,"openingRoundBench") && <BenchReport chance={data.openingRoundBench} />}
       </>}
+    {data?.round > 0 && <RoundRoom key={"room-" + event.id} data={data} league={league} event={event} />}
+  </>;
+}
+
+function RoundRoom({ data, league, event }) {
+  const [open,setOpen] = useState(false);
+  const [selected,setSelected] = useState(null);
+  const last = Math.min(4,data.round);
+  const round = selected ?? last;
+  return <details className="notebook-fold round-room" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Round Thread &amp; Make the Call</summary>
+    {open && <>
+      <label className="budget-selector">Round to follow<select value={round} onChange={e => setSelected(Number(e.target.value))}>
+        {Array.from({length:last},(_,i) => <option key={i} value={i + 1}>Round {i + 1}</option>)}
+      </select></label>
+      <RoundActivity key={round} round={round} data={data} league={league} event={event} />
+    </>}
+  </details>;
+}
+
+function RoundActivity({ round, data, league, event }) {
+  const base = leaguePath(league.id);
+  const query = new URLSearchParams({event:event.id,round});
+  const callPath = base + "/tournaments/" + event.id + "/rounds/" + round + "/call";
+  const threadPath = base + "/messages?" + query;
+  const call = useLeagueData(callPath);
+  const thread = useLeagueData(data.revealed ? threadPath : null);
+  const [pending,setPending] = useState(false);
+  const [error,setError] = useState("");
+  useTournamentPolling(!data.final,call.refresh);
+  useEffect(() => {
+    const delay = Date.parse(call.data?.call?.closesAt) - Date.now();
+    if (!call.data?.call?.open || !(delay > 0 && delay < 60000)) return;
+    const timer = setTimeout(call.refresh,delay + 500);
+    return () => clearTimeout(timer);
+  },[call.data,call.refresh]);
+
+  async function vote(player,pair) {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await leagueApi(callPath,{method:"PUT",body:{player,pair}});
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      call.refresh();
+      setPending(false);
+    }
+  }
+  return <>
+    <MakeTheCall result={call} pending={pending} error={error} onVote={vote} />
+    {data.revealed ? <LeagueMessages result={thread} heading={`Round ${round} Thread`}
+      notice={roundLead(data.teams,round)}
+      teamPath={id => teamPath(league.id,id)} loadOlder={before => leagueApi(threadPath + "&before=" + encodeURIComponent(before))}
+      publish={body => leagueApi(threadPath,{method:"POST",body})} /> : <p>Round threads open when the tournament tees off.</p>}
   </>;
 }
 

@@ -77,12 +77,18 @@ team = {"name": "The Rams", "own": True, "hasHistory": True,
 }]}
 errors = []
 messages = []
+round_posts = []
+call_ballot = {"round": 4, "open": True, "closesAt": "2099-06-02T12:00:00Z",
+    "pick": None, "result": "pending", "winner": None, "tally": [],
+    "golfers": [{"id": "sample-1", "name": "Shared Golfer"},
+                {"id": "sample-2", "name": "Different Golfer"}]}
 news = {"articles":[{"headline":"Golf headline for the test","published":"2026-12-29T18:24:15Z",
                      "url":"https://www.espn.com/golf/story/example"}]}
 logo_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAAj0lEQVR42u3QMQ0AAAgDsMnAASLw7wsHnFxNqqCpaQ5RIEiQIEGCBAkShCBBggQJEiRIEIIECRIkSJAgQQgSJEiQIEGCBAlCkCBBggQJEiQIQYIECRIkSJAgBAkSJEiQIEGCBCFIkCBBggQJEoQgQYIECRIkSBCCBAkSJEiQIEGCECRIkCBBggQJQpAgQX8WTEQpALdWPM0AAAAASUVORK5CYII=")
 shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
+    "scoresUpdatedAt": "2027-01-02T16:00:00Z",
     "openingRoundBench": {"incoming": "Bench A", "outgoing": "Shared Golfer", "gain": 2.5},
     "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
                   {**shared_golfer, "captain": True, "points": 21.25},
@@ -93,16 +99,20 @@ comparisons = {league_url + "/tournaments/14/rosters": {
 
 
 def respond(route):
-    path = urlparse(route.request.url).path.removeprefix("/api")
+    url = urlparse(route.request.url)
+    path = url.path.removeprefix("/api")
+    query = dict(parse_qsl(url.query))
     method = route.request.method
     if method == "GET":
         replies = {"/me": {"ok": True}, "/tournaments": [], "/leagues": {
             "leagues": [summary], "invitations": []}, league_url: league,
             league_url + "/settings": settings, team_url: team, league_url + "/history": {"archive": archive},
             league_url + "/finance": finance, "/golf/news": news,
-            league_url + "/messages": {"posts": messages, "before": None},
+            league_url + "/messages": {"posts": round_posts if "round" in query else messages,"before": None},
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
+        replies[league_url + "/tournaments/14/rounds/4/call"] = {"call":call_ballot}
+        replies[league_url + "/tournaments/14/rounds/2/call"] = {"call":None}
         replies[league_url + "/start-budget"] = {"remaining": 1, "golfers": [
             {"id": "sample-1", "name": "Shared Golfer", "used": 1, "reserved": 1},
             {"id": "sample-2", "name": "Different Golfer", "used": 0, "reserved": 0}]}
@@ -135,8 +145,12 @@ def respond(route):
         finance["draftValues"][0]["valueCents"] = body["valueCents"]
     elif (method, path) == ("POST", league_url + "/messages"):
         assert len(body["key"]) == 36
-        messages.insert(0, {"id": 1,"body": body["body"],"createdAt":"2026-12-29T18:24:15Z",
+        posts = round_posts if "round" in query else messages
+        posts.insert(0, {"id": 1,"body": body["body"],"createdAt":"2026-12-29T18:24:15Z",
                             "teamId": 23,"teamName":"The Rams"})
+    elif (method, path) == ("PUT", league_url + "/tournaments/14/rounds/4/call"):
+        assert body["pair"] == ["sample-1","sample-2"]
+        call_ballot["pick"] = body["player"]
     elif (method, path) == ("PUT", team_url + "/logo"):
         assert base64.b64decode(body["logo"]).startswith(b"\x89PNG\r\n\x1a\n")
         team["logo"] = body["logo"]
@@ -369,6 +383,29 @@ with sync_playwright() as pw:
     projection = page.get_by_role("list", name="Hypothetical standings")
     expect(projection.get_by_role("listitem").first).to_contain_text("60 pts")
     expect(projection.get_by_role("listitem").last).to_contain_text("53 pts")
+    page.get_by_label("Rival to follow").select_option("24")
+    expect(page.get_by_role("region", name="Tournament check-in")).to_contain_text("12 pts ahead")
+    match = comparisons[league_url + "/tournaments/14/rosters"]
+    match["scoresUpdatedAt"] = "2027-01-02T17:00:00Z"
+    match["teams"][1].update({"total": 44,"daily": [6,30,5,3]})
+    page.reload()
+    pulse = page.get_by_role("region", name="Tournament check-in")
+    expect(pulse).to_contain_text("+4 pts")
+    expect(pulse).to_contain_text("16 pts ahead")
+    expect(pulse).to_contain_text("4 pts gained")
+    pulse.get_by_role("button", name="Mark caught up").click()
+    expect(pulse).to_contain_text("Your rank and points are unchanged.")
+    page.get_by_text("Round Thread & Make the Call", exact=True).click()
+    game = page.get_by_role("heading", name="Make the Call").locator("..")
+    game.get_by_role("button", name="Shared Golfer", exact=True).click()
+    expect(game.get_by_role("button", name="Shared Golfer", exact=True)).to_have_attribute("aria-pressed","true")
+    page.get_by_label("Round to follow").select_option("2")
+    thread = page.get_by_role("heading", name="Round 2 Thread").locator("..")
+    expect(thread).to_contain_text("The Rams took the round-points lead after Round 2.")
+    thread.get_by_label("Message to the league").fill("Nice move after the cut.")
+    thread.get_by_role("button", name="Post message").click()
+    expect(thread).to_contain_text("Nice move after the cut.")
+    expect(page.locator("#message-board")).not_to_contain_text("Nice move after the cut.")
     fits(page)
     assert not errors, errors
     print("League, career archive, Salmon Hall of Fame, finance and rules passed at 320px")

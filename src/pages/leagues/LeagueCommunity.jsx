@@ -16,7 +16,7 @@ export function TeamBadge({ name, logo }) {
   </span>;
 }
 
-export function LeagueMessages({ result, loadOlder, publish, teamPath }) {
+export function LeagueMessages({ result, loadOlder, publish, teamPath, heading = "Message board", id, notice }) {
   const [body,setBody] = useState("");
   const [earlier,setEarlier] = useState(null);
   const [busy,setBusy] = useState(false);
@@ -61,9 +61,10 @@ export function LeagueMessages({ result, loadOlder, publish, teamPath }) {
       setBusy(false);
     }
   }
-  return <section className="league-panel" id="message-board">
-    <h2>Message board</h2>
+  return <section className="league-panel" id={id ?? (heading === "Message board" ? "message-board" : undefined)}>
+    <h2>{heading}</h2>
     <div className="league-panel-body">
+      {notice && <p className="round-thread-note">{notice}</p>}
       <form className="league-form community-form" onSubmit={post}>
         <label>Message to the league<textarea value={body} maxLength={1000} rows={3} disabled={busy}
           onChange={event => setBody(event.target.value)} /></label>

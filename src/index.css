@@ -781,3 +781,20 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .start-budget-scroll { max-height: min(52dvh,28rem); margin-top: 9px; }
 .notebook-fold [data-dropped="true"] { background: #f7e9bd; }
 .notebook-fold .board-controls { margin-bottom: 9px; }
+
+.tournament-pulse {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr));
+  gap: 8px; margin: 10px 0;
+}
+.tournament-pulse > div {
+  min-width: 0; background: var(--ltg-paper); border: 1px solid var(--line);
+  border-inline-start: 3px solid #527a5c; border-radius: 7px; padding: 8px 10px;
+}
+.tournament-pulse h3 { margin: 0; font: bold 1.12rem Georgia,serif; }
+.tournament-pulse p, .pulse-changes { margin: 5px 0; }
+.pulse-changes { padding-inline-start: 21px; }
+.tournament-pulse select { width: 100%; margin-top: 4px; }
+.tournament-pulse details { margin-bottom: 6px; }
+.round-room > .budget-selector { margin: 3px 0 10px; }
+.round-thread-note { padding: 6px 8px; border-inline-start: 3px solid #527a5c; background: #e7efe4; }
+.call-choices button small { display: block; }
