@@ -1,3 +1,4 @@
+import { ChalkMatchup } from "./LeagueNotebook.jsx";
 import ScoringTrials from "./ScoringTrials.jsx";
 import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -95,6 +96,7 @@ function PracticeStandings({ game, golfers, compare, ownLogo }) {
         </li>;
         })}
       </ol>
+      <ChalkMatchup data={{teams:game.leaderboard,ownTeamId:0,chalk:game.chalk}} />
       {game.trials && <ScoringTrials data={{teams:game.leaderboard,trials:game.trials}} />}
     </div>
   </section>;

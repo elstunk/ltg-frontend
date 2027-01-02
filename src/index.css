@@ -837,3 +837,42 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   display: block;
   margin-top: .3rem;
 }
+
+.chalk-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem 1.5rem;
+}
+.chalk-points dd {
+  margin: 0;
+  font-weight: 700;
+}
+.chalk-round {
+  margin-block: .4rem;
+}
+.bench-receipts li,
+.yardage-notes li {
+  display: grid;
+  justify-content: stretch;
+  gap: .2rem;
+}
+.bench-receipts small {
+  display: block;
+}
+.yardage-entry {
+  margin-block: .7rem;
+}
+.yardage-text {
+  margin-block: .2rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.golf-news-satire {
+  margin-block: .8rem;
+  padding-block: .65rem;
+  border-block: 1px solid var(--ltg-border, #d7cbb3);
+}
+.golf-news-satire h3,
+.golf-news-satire small {
+  margin-block: 0 .3rem;
+}

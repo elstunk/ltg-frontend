@@ -83,13 +83,21 @@ call_ballot = {"round": 4, "open": True, "closesAt": "2099-06-02T12:00:00Z",
     "golfers": [{"id": "sample-1", "name": "Shared Golfer"},
                 {"id": "sample-2", "name": "Different Golfer"}]}
 news = {"articles":[{"headline":"Golf headline for the test","published":"2026-12-29T18:24:15Z",
-                     "url":"https://www.espn.com/golf/story/example"}]}
+                     "url":"https://www.espn.com/golf/story/example"}],
+        "onion":{"articles":[{"headline":"Satire headline for the test","published":"2026-12-29T18:24:15Z",
+                            "url":"https://theonion.com/mock-story/"}]}}
+yardage = {"editable":True,"scored":False,"closesAt":"2099-06-02T12:00:00Z",
+           "mine":{"body":"","share":False,"version":0},"shared":[]}
+yardage_path = league_url + "/tournaments/14/rounds/4/yardage"
 logo_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAAj0lEQVR42u3QMQ0AAAgDsMnAASLw7wsHnFxNqqCpaQ5RIEiQIEGCBAkShCBBggQJEiRIEIIECRIkSJAgQQgSJEiQIEGCBAlCkCBBggQJEiQIQYIECRIkSJAgBAkSJEiQIEGCBCFIkCBBggQJEoQgQYIECRIkSBCCBAkSJEiQIEGCECRIkCBBggQJQpAgQX8WTEQpALdWPM0AAAAASUVORK5CYII=")
 shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
     "scoresUpdatedAt": "2027-01-02T16:00:00Z",
-    "openingRoundBench": {"incoming": "Bench A", "outgoing": "Shared Golfer", "gain": 2.5},
+    "bench": [{"round": 1, "verified": True, "best": {"incoming": "Bench A", "outgoing": "Shared Golfer",
+        "gain": 2.5, "brought": 20, "replaced": 17.5, "costsStart": True, "remaining": 0}}],
+    "chalk": {"total": 38, "bonus": 0, "captain": "Shared Golfer",
+        "rounds": [{"round": 1, "total": 10, "golfers": [{**shared_golfer, "votes": 2}]}]},
     "teams": [{"id": 24, "name": "Fairway Crew", "rank": 2, "total": 28, "daily": [8, 12, 6, 2], "bonus": 0, "roster": [
                   {**shared_golfer, "captain": True, "points": 21.25},
                   {"id": "sample-2", "name": "Different Golfer", "tier": "B", "starter": False, "captain": False, "points": 11}]},
@@ -111,6 +119,7 @@ def respond(route):
             league_url + "/messages": {"posts": round_posts if "round" in query else messages,"before": None},
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
+        replies[yardage_path] = yardage
         replies[league_url + "/tournaments/14/rounds/4/call"] = {"call":call_ballot}
         replies[league_url + "/tournaments/14/rounds/2/call"] = {"call":None}
         replies[league_url + "/start-budget"] = {"remaining": 1, "golfers": [
@@ -127,7 +136,11 @@ def respond(route):
         return route.fulfill(json=replies[path])
 
     body = route.request.post_data_json
-    if (method, path) == ("PATCH", league_url + "/settings"):
+    if (method, path) == ("PUT", yardage_path):
+        assert body == {"body":"I’m saving a start.", "share":True,"version":0}
+        yardage["mine"] = {**body,"version":1}
+        return route.fulfill(json={"mine":yardage["mine"]})
+    elif (method, path) == ("PATCH", league_url + "/settings"):
         assert body["announcement"] == "Welcome to the league."
         settings.update(body)
         league["announcement"] = body["announcement"]
@@ -178,6 +191,7 @@ with sync_playwright() as pw:
     expect(page.get_by_role("button", name="Sign out")).to_be_visible()
     expect(page.get_by_role("heading", name="League standings")).to_be_visible()
     expect(page.get_by_role("link", name="Golf headline for the test")).to_be_visible()
+    expect(page.get_by_role("region", name="Satire from The Onion")).to_contain_text("Satire headline for the test")
     expect(page.get_by_role("link", name="PGA TOUR on X")).to_have_attribute("href","https://x.com/PGATOUR")
     expect(page.get_by_text("Practice round opens Friday.")).to_be_visible()
     fits(page)
@@ -343,7 +357,9 @@ with sync_playwright() as pw:
     page.locator("summary").filter(has_text="Commissioner’s Cup").click()
     expect(page.get_by_role("list", name="Cup seeds")).to_contain_text("The Rams")
     expect(page.get_by_role("button", name="Leave Cup")).to_be_enabled()
-    expect(page.get_by_role("heading", name="Bench Report Round 1")).to_be_visible()
+    expect(page.get_by_text("2 pts ahead of Chalk", exact=True)).to_be_visible()
+    page.get_by_text("Bench Receipt", exact=True).click()
+    expect(page.get_by_text("Would use the last segment start")).to_be_visible()
     page.locator("summary").filter(has_text="Chalk Watch").click()
     expect(page.get_by_role("heading", name="Most rostered")).to_be_visible()
     expect(tournament_board.locator(".team-badge img")).to_have_count(1)
@@ -399,6 +415,11 @@ with sync_playwright() as pw:
     expect(pulse).to_contain_text("4 pts gained")
     pulse.get_by_role("button", name="Mark caught up").click()
     expect(pulse).to_contain_text("Your rank and points are unchanged.")
+    page.get_by_text("Yardage Book", exact=True).click()
+    page.get_by_label("Your pre-round note").fill("I’m saving a start.")
+    page.get_by_label("Share after round scores post").check()
+    page.get_by_role("button", name="Save note").click()
+    expect(page.get_by_text("Note saved.")).to_be_visible()
     page.get_by_text("Round Thread & Make the Call", exact=True).click()
     game = page.get_by_role("heading", name="Make the Call").locator("..")
     game.get_by_role("button", name="Shared Golfer", exact=True).click()

@@ -46,13 +46,61 @@ export function ChalkWatch({ data }) {
   </details>;
 }
 
-export function BenchReport({ chance }) {
-  return <div className="notebook-bench">
-    <h3>Bench Report <small>Round 1</small></h3>
-    <p>{chance ? <><strong>{chance.incoming}</strong> in for {chance.outgoing} would have added
-      {" "}<strong>{formatStat(chance.gain)} pts</strong> in the opening round.</> :
-      "No eligible same-tier opening-round swap would have added points."}</p>
-  </div>;
+export function ChalkMatchup({ data }) {
+  const chalk = data.chalk;
+  if (!chalk) return null;
+  const own = data.teams.find(team => team.id===data.ownTeamId);
+  const gap = own ? own.total-chalk.total : null;
+  const tierEdge = ({round,golfers}) => {
+    if (!own?.roster.every(golfer => Number.isFinite(golfer.daily?.[round-1]))) return null;
+    return ["A","B","C"].map(tier => {
+      const ownPoints = own.roster.filter(golfer => golfer.tier===tier)
+        .reduce((total,golfer) => total+golfer.daily[round-1],0);
+      const chalkPoints = golfers.filter(golfer => golfer.tier===tier).reduce((total,golfer) => total+golfer.points,0);
+      const delta = ownPoints-chalkPoints;
+      return `Tier ${tier} ${delta>0 ? "+" : ""}${formatStat(delta)}`;
+    }).join(" · ");
+  };
+  return <details className="notebook-fold chalk-matchup" open>
+    <summary>Chalk vs. the Yard <small>{gap === null ? "League benchmark" :
+      gap === 0 ? "Tied with Chalk" : `${formatStat(Math.abs(gap))} pts ${gap>0 ? "ahead of" : "behind"} Chalk`}</small></summary>
+    <dl className="chalk-points">
+      {own && <div><dt>Your team</dt><dd>{formatStat(own.total)}</dd></div>}
+      <div><dt>Chalk</dt><dd>{formatStat(chalk.total)}</dd></div>
+      <div><dt>Chalk captain</dt><dd>{chalk.captain}</dd></div>
+    </dl>
+    <p className="ltg-muted">Chalk uses each round’s most-started 1 A, 2 B and 1 C, plus the most-picked captain.</p>
+    {[...chalk.rounds].reverse().map(row => {
+      const edge = tierEdge(row);
+      return <details className="notebook-fold chalk-round" key={row.round}>
+        <summary>Round {row.round} <small>{formatStat(row.total)} pts</small></summary>
+        {edge && <p className="ltg-muted">Your edge by tier · {edge}</p>}
+        <ul className="league-list">{row.golfers.map(golfer => <li key={golfer.id}>
+          <span>{golfer.name}<small>Tier {golfer.tier} · {golfer.votes}/{data.teams.length} started{golfer.captain ? " · Captain" : ""}</small></span>
+          <strong>{formatStat(golfer.points)} pts</strong>
+        </li>)}</ul>
+      </details>;
+    })}
+    {chalk.bonus !== null && <small>Chalk finish bonus · {formatStat(chalk.bonus)} pts</small>}
+  </details>;
+}
+
+export function BenchReceipts({ rounds }) {
+  if (!rounds?.length) return null;
+  return <details className="notebook-fold">
+    <summary>Bench Receipt</summary>
+    <ul className="league-list bench-receipts">{[...rounds].reverse().map(({round,verified,best}) => <li key={round}>
+      <strong>Round {round}</strong>
+      {!verified ? <span>Tee records or the saved start balance are unavailable.</span> : !best ?
+        <span>No eligible same-tier swap gained points.</span> : <span>
+        <strong>{best.incoming}</strong> for {best.outgoing} · <strong>+{formatStat(best.gain)} pts</strong>
+        <small>{formatStat(best.brought)} vs. {formatStat(best.replaced)} round pts · {best.costsStart ?
+          best.remaining===0 ? "Would use the last segment start" : `Would use one start · ${best.remaining} left` :
+          "Already used this event"}</small>
+      </span>}
+    </li>)}</ul>
+    <p className="ltg-muted">One swap per round, based on the saved tee sheet and segment use balance when scores first posted.</p>
+  </details>;
 }
 
 export function LumberReport({ data, event, base, turkeyWatch }) {

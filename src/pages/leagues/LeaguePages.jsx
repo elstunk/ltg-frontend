@@ -6,10 +6,11 @@ import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStat
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
 import ScoringTrials from "./ScoringTrials.jsx";
+import YardageBook from "./YardageBook.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
-import { BenchReport, ChalkWatch, LumberReport, RivalryResults } from "./LeagueNotebook.jsx";
+import { BenchReceipts, ChalkMatchup, ChalkWatch, LumberReport, RivalryResults } from "./LeagueNotebook.jsx";
 import { CupCard, SegmentScorecard, StartBudget, SundayScenarios, ThisWeek } from "./LeagueExtras.jsx";
 import { MakeTheCall, roundLead, TournamentPulse } from "./TournamentPulse.jsx";
 import PageHeader, { formatEventDate } from "../PageHeader.jsx";
@@ -236,11 +237,32 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
         </ol>
         {data.trials && <ScoringTrials key={event.id} data={data} />}
         <SundayScenarios key={event.id} data={data} />
+        <ChalkMatchup data={data} />
+        <BenchReceipts rounds={data.bench} />
         <ChalkWatch data={data} />
-        {Object.hasOwn(data,"openingRoundBench") && <BenchReport chance={data.openingRoundBench} />}
       </>}
+    {data?.round > 0 && <YardageRoom key={"yardage-" + event.id} data={data} league={league} event={event} />}
     {data?.round > 0 && <RoundRoom key={"room-" + event.id} data={data} league={league} event={event} />}
   </>;
+}
+
+function YardageRoom({ data, league, event }) {
+  const [open,setOpen] = useState(false);
+  const [selected,setSelected] = useState(null);
+  const last = Math.min(4,data.round);
+  const round = selected ?? last;
+  const path = leaguePath(league.id) + "/tournaments/" + event.id + "/rounds/" + round + "/yardage";
+  const result = useLeagueData(open ? path : null);
+  useTournamentPolling(open && !data.final,result.refresh);
+  return <details className="notebook-fold" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Yardage Book</summary>
+    {open && <>
+      <label className="budget-selector">Yardage Book round<select value={round} onChange={e => setSelected(Number(e.target.value))}>
+        {Array.from({length:last},(_,i) => <option key={i} value={i+1}>Round {i+1}</option>)}
+      </select></label>
+      <YardageBook key={round} result={result} save={body => leagueApi(path,{method:"PUT",body})} />
+    </>}
+  </details>;
 }
 
 function RoundRoom({ data, league, event }) {
