@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useId, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
+import ScoringTrials from "./ScoringTrials.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
@@ -79,7 +80,7 @@ function useTournamentPolling(active,refresh) {
 function Frame({ title, children, navigation, logo }) {
   return <main className="ltg-page league-page">
     <PageHeader title={title} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
-      navigation={<>{title !== "My leagues" && <Link to="/leagues">My leagues</Link>}{navigation}</>} />
+      navigation={navigation} />
     {children}
   </main>;
 }
@@ -95,7 +96,7 @@ function Loading({ result }) {
   const location = useLocation();
   if (result.error?.status === 401) return <p><Link to={"/auth/login?" + new URLSearchParams({
     next:location.pathname + location.search + location.hash
-  })}>Sign in</Link> to see your leagues.</p>;
+  })}>Sign in</Link> to enter the Lumber Yard.</p>;
   if (result.error) return <p role="alert">{result.error.message} <button type="button" onClick={result.refresh}>Try again</button></p>;
   return <p role="status">Loading league…</p>;
 }
@@ -136,47 +137,22 @@ function JoinForm({ invite, refresh }) {
   </form>;
 }
 
-export function LeaguesPage() {
-  const result = useLeagueData("/leagues");
-  return <Frame title="My leagues" navigation={<Link to="/leagues/new">Create league</Link>}>
-    {!result.data ? <Loading result={result} /> : <>
-      <Panel title="Your leagues">
-        {result.data.leagues.length ? <ul className="league-list">{result.data.leagues.map(league => <li key={league.id}>
-          <Link to={leaguePath(league.id)}>{league.name}</Link>
-          <Link to={teamPath(league.id, league.team_id)}>{league.team_name}</Link>
-        </li>)}</ul> : <p>You haven’t joined a league yet. <Link to="/leagues/new">Create a private league</Link>.</p>}
-      </Panel>
-      {result.data.invitations.length > 0 && <Panel title="Invitations">
-        {result.data.invitations.map(invite => <JoinForm key={invite.id} invite={invite} refresh={result.refresh} />)}
-      </Panel>}
-    </>}
+export function LeaguesPage({ fallback }) {
+  const session = localStorage.getItem("ltg_session");
+  const result = useLeagueData(session || !fallback ? "/leagues" : null);
+  const member = result.data?.leagues[0];
+  if (member) return <Navigate replace to={leaguePath(member.id)} />;
+  if (fallback && (!session || result.error?.status === 401 ||
+      (result.data && !result.data.invitations.length))) return fallback;
+  const invite = result.data?.invitations[0];
+  return <Frame title="The Lumber Yard" navigation={<Link to="/tournaments">Tournaments</Link>}>
+    {!result.data ? <Loading result={result} /> : invite ? <Panel title="Your invitation">
+      <JoinForm invite={invite} refresh={result.refresh} />
+    </Panel> : <p>The Lumber Yard is private. Use the email address on your invitation to join.</p>}
   </Frame>;
 }
 
-export function LeagueCreator() {
-  const action = useAction();
-  const navigate = useNavigate();
-  function submit(e) {
-    e.preventDefault();
-    const body = Object.fromEntries(new FormData(e.currentTarget));
-    action.run(() => leagueApi("/leagues", { method:"POST", body })).then(league => {
-      if (league) navigate(leaguePath(league.id));
-    });
-  }
-  return <Frame title="Create a league">
-    <Panel title="Name your league and team">
-      <p>Your league is private. Invite managers and set its tournament schedule from commissioner settings.</p>
-      <form className="league-form" onSubmit={submit}>
-        <label>League name<input name="name" maxLength={60} required /></label>
-        <label>Your team name<input name="teamName" maxLength={50} required /></label>
-        <button className="league-primary" disabled={action.busy}>Create league</button>
-        {action.notice}
-      </form>
-    </Panel>
-  </Frame>;
-}
-
-function Standings({ league, board = 0, limit, logos }) {
+function Standings({ league, board = 0, logos }) {
   const names = new Map(league.teams.map(team => [team.id, team.team_name]));
   const rows = league.boards[board];
   if (!rows.length) return <p>No final scores on the board yet.</p>;
@@ -184,7 +160,7 @@ function Standings({ league, board = 0, limit, logos }) {
     <caption className="ltg-visually-hidden">{boardNames[board]} standings</caption>
     <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Played</th>
       {board > 0 && <th scope="col">Dropped</th>}<th scope="col">Points</th></tr></thead>
-    <tbody>{rows.slice(0, limit).map(row => <tr key={row.manager} data-own={row.manager === league.team_id}>
+    <tbody>{rows.map(row => <tr key={row.manager} data-own={row.manager === league.team_id}>
       <td>{row.rank}</td><th scope="row"><Link className="team-badge-name" to={teamPath(league.id, row.manager)}>
         <TeamBadge name={names.get(row.manager)} logo={logos?.[row.manager]} /><span>{names.get(row.manager)}</span>
       </Link></th>
@@ -258,6 +234,7 @@ function TournamentStandings({ league, event, chooseEvent, logos }) {
             </li>;
           })}
         </ol>
+        {data.trials && <ScoringTrials key={event.id} data={data} />}
         <SundayScenarios key={event.id} data={data} />
         <ChalkWatch data={data} />
         {Object.hasOwn(data,"openingRoundBench") && <BenchReport chance={data.openingRoundBench} />}
@@ -367,7 +344,7 @@ function LeagueStandingTabs({ league, logos, params, setParams }) {
   </>;
 }
 
-function LeagueOverview({ league, compact = false, params, setParams }) {
+function LeagueOverview({ league, params, setParams }) {
   const {data:badges} = useLeagueData(league.teams.some(team => team.has_logo) ? leaguePath(league.id) + "/team-logos" : null);
   const next = league.events.find(event => !event.final && event.status === "live") ||
     league.events.find(event => event.status === "upcoming" && (event.startsAt === null || Date.parse(event.startsAt) > Date.now()));
@@ -386,50 +363,39 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
       </Link>
     </section>}
     <div className="league-overview">
-      <Panel title="League standings" id={compact ? undefined : "league-standings"}>
-        {compact ? <><StandingFigures league={league} /><Standings league={league} limit={5} logos={badges?.logos} />
-          <p><Link to={leaguePath(league.id)}>Open league standings</Link></p></> :
-          <LeagueStandingTabs league={league} logos={badges?.logos} params={params} setParams={setParams} />}
+      <Panel title="League standings" id="league-standings">
+        <LeagueStandingTabs league={league} logos={badges?.logos} params={params} setParams={setParams} />
       </Panel>
       <div className="league-side">
         <Panel title="From the commissioner">
           <p className="league-announcement">{league.announcement || "Nothing pinned to the board yet."}</p>
         </Panel>
-        {!compact && league.has_practice && <Panel title="Practice replay">
+        {league.has_practice && <Panel title="Practice replay">
           <p>Take a practice lap at Augusta. Build a lineup and replay the 2026 Masters against 11 sample teams.</p>
           <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
         </Panel>}
-        {!compact && <GolfNews />}
+        <GolfNews />
       </div>
     </div>
-    {!compact && <StatStrip label="League at a glance" stats={[
+    <StatStrip label="League at a glance" stats={[
       ["Teams",league.teams.length],
       ["Scheduled events",league.events.length],
       ["Finalized events",league.events.filter(event => event.final).length],
       ["Teams scored",league.boards[0].length]
-    ]} />}
+    ]} />
   </>;
 }
 
-export function LeagueSpotlight() {
-  const index = useLeagueData("/leagues");
-  const [choice, setChoice] = useState("");
-  const leagues = index.data?.leagues || [];
-  const selected = leagues.find(league => String(league.id) === choice) ?? leagues[0];
-  const featured = useLeagueData(selected ? leaguePath(selected.id) : null);
-  if (!index.data || !leagues.length) return null;
-  return <section className="league-spotlight" aria-label="Your league at a glance">
-    <div className="league-spotlight-head">
-      <h2><Link to={leaguePath(selected.id)}>{selected.name}</Link></h2>
-      {leagues.length > 1 && <select aria-label="Select league" value={selected.id} onChange={e => setChoice(e.target.value)}>
-        {leagues.map(l => <option value={l.id} key={l.id}>{l.name}</option>)}
-      </select>}
-    </div>
-    {featured.data ? <LeagueOverview league={featured.data} compact /> : <Loading result={featured} />}
-  </section>;
-}
-
 export function LeagueHome() {
+  const navigate = useNavigate();
+  async function signOut() {
+    const token = localStorage.getItem("ltg_session");
+    localStorage.removeItem("ltg_session");
+    const response = await fetch(API_BASE + "/api/auth/logout", {
+      method:"POST", headers:{Authorization:"Bearer " + token}
+    }).then(res => res.ok ? res.json() : null).catch(() => null);
+    navigate(response?.redirectToLogin ? "/auth/login" : "/tournaments", {replace:true});
+  }
   const { leagueId } = useParams();
   const [params,setParams] = useSearchParams();
   const season = params.get("season");
@@ -445,6 +411,7 @@ export function LeagueHome() {
   const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking);
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
+    <Link to="/tournaments">Tournaments</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
     {hasCharts && <a href="#league-stats">League stats</a>}
     <Link to={base + "/finance"}>Finance</Link>
@@ -454,6 +421,7 @@ export function LeagueHome() {
     {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
     <a href="#message-board">Message board</a>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
+    <button type="button" onClick={signOut}>Sign out</button>
   </>}>
     {!league ? <Loading result={result} /> : <>
       {league.seasons.length > 1 && <label className="league-season">Season <select value={league.season} onChange={e =>
@@ -672,7 +640,7 @@ function SettingsForm({ data, base, refresh }) {
   function submit(e) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
-    const body = { name: fields.get("name"), announcement: fields.get("announcement"),
+    const body = { announcement: fields.get("announcement"),
       invitations_open: fields.has("invitations_open") };
     action.run(() => leagueApi(base + "/settings", { method:"PATCH", body }), "Settings saved.");
   }
@@ -707,7 +675,6 @@ function SettingsForm({ data, base, refresh }) {
     {action.notice}
     <Panel title="League details" id="league-details">
       <form className="league-form" onSubmit={submit}>
-        <label>League name<input name="name" defaultValue={data.name} maxLength={60} required /></label>
         <label>Announcement<textarea name="announcement" defaultValue={data.announcement} maxLength={500} rows={4} /></label>
         <label className="league-check"><input type="checkbox" name="invitations_open" defaultChecked={data.invitations_open} /> Allow managers to accept invitations</label>
         <button className="league-primary" disabled={action.busy}>Save settings</button>

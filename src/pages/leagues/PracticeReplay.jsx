@@ -1,3 +1,4 @@
+import ScoringTrials from "./ScoringTrials.jsx";
 import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TeamScorecard, { SlotPicker } from "../lineup/TeamScorecard.jsx";
@@ -94,6 +95,7 @@ function PracticeStandings({ game, golfers, compare, ownLogo }) {
         </li>;
         })}
       </ol>
+      {game.trials && <ScoringTrials data={{teams:game.leaderboard,trials:game.trials}} />}
     </div>
   </section>;
 }

@@ -798,3 +798,42 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .round-room > .budget-selector { margin: 3px 0 10px; }
 .round-thread-note { padding: 6px 8px; border-inline-start: 3px solid #527a5c; background: #e7efe4; }
 .call-choices button small { display: block; }
+
+.score-trial-boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.score-trial-boards table {
+  width: 100%;
+}
+
+.score-trial-boards caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.lineup-cut-protection {
+  display: grid;
+  gap: .45rem;
+  margin: 1rem 0;
+  border: 1px solid var(--ltg-border, #d7cbb3);
+  border-radius: .5rem;
+  padding: .6rem .85rem .85rem;
+}
+
+.lineup-cut-protection legend {
+  font-weight: 700;
+}
+
+.cut-protection-toggle {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.lineup-cut-protection select {
+  display: block;
+  margin-top: .3rem;
+}

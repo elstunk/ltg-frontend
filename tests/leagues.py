@@ -127,9 +127,7 @@ def respond(route):
         return route.fulfill(json=replies[path])
 
     body = route.request.post_data_json
-    if (method, path) == ("POST", "/leagues"):
-        assert body == {"name": summary["name"], "teamName": summary["team_name"]}
-    elif (method, path) == ("PATCH", league_url + "/settings"):
+    if (method, path) == ("PATCH", league_url + "/settings"):
         assert body["announcement"] == "Welcome to the league."
         settings.update(body)
         league["announcement"] = body["announcement"]
@@ -172,7 +170,11 @@ with sync_playwright() as pw:
     page.route("**/api/**", respond)
     page.on("pageerror", lambda e: errors.append(str(e)))
 
+    page.add_init_script("localStorage.setItem('ltg_session', 'fixture-session')")
+    comparisons[league_url + "/tournaments/14/rosters"]["trials"] = {
+        "taper": [{"entry_id": 23, "rank": 1, "total": 41}], "eagle": None}
     page.goto(base)
+    expect(page).to_have_url(base + league_url)
     expect(page.get_by_role("button", name="Sign out")).to_be_visible()
     expect(page.get_by_role("heading", name="League standings")).to_be_visible()
     expect(page.get_by_role("link", name="Golf headline for the test")).to_be_visible()
@@ -181,9 +183,11 @@ with sync_playwright() as pw:
     fits(page)
 
     page.goto(base + "/leagues/new")
-    page.get_by_label("League name").fill("The Clubhouse League")
-    page.get_by_label("Your team name").fill("The Rams")
-    page.get_by_role("button", name="Create league").click()
+    expect(page).to_have_url(base + league_url)
+    expect(page.get_by_text("Create league", exact=True)).to_have_count(0)
+    page.get_by_text("Scoring trials", exact=True).click()
+    expect(page.get_by_role("table", name="Eight-stroke taper standings")).to_contain_text("41")
+    expect(page.get_by_text("Waiting for verified hole-by-hole data")).to_be_visible()
     expect(page.get_by_role("heading", name="The Clubhouse League")).to_be_visible()
     tournament_tab = page.get_by_role("tab", name="Tournament", exact=True)
     expect(tournament_tab).to_have_attribute("aria-selected", "true")

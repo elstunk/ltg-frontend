@@ -39,7 +39,7 @@ export default function Season() {
 
   return <main className="ltg-page season">
     <PageHeader title="Season standings" navigationLabel="League navigation"
-      navigation={<><Link to="/leagues">My leagues</Link><Link to="/rules">Rules</Link></>} />
+      navigation={<><Link to="/leagues">League</Link><Link to="/rules">Rules</Link></>} />
     {years?.length > 0 && <label className="league-season">Season <select value={year} onChange={e => setYear(e.target.value)}>
       {years.map(y => <option key={y}>{y}</option>)}
     </select></label>}

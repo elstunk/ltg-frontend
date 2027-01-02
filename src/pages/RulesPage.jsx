@@ -48,6 +48,7 @@ export function GameRules({ league }) {
         <li>Your eight-golfer roster and captain lock when the tournament starts.</li>
         <li>Your saved starters carry forward. In each round, a golfer locks into their spot at their own tee time. For a same-tier swap, the incoming golfer must be available and unlocked. The outgoing golfer must also be unlocked. You can replace a starter who was cut or withdrew in an earlier round and has no tee time for the current round.</li>
         <li>If a golfer withdraws before the tournament, you can replace them with another golfer from the same tier. Check your lineup for withdrawal alerts. Once the tournament starts, you can swap starters and bench golfers within your eight-golfer roster.</li>
+        <li>Turn on cut protection when you save your lineup to replace cut starters automatically with eligible same-tier bench golfers. The swap happens when the next round opens and counts toward the replacement’s segment limit.</li>
         <li>Other league members can see your saved roster and captain after the tournament starts.</li>
       </ul>
     </RuleSection>
@@ -57,6 +58,7 @@ export function GameRules({ league }) {
       <p>The lowest completed score in the entire field sets the baseline each round. Every golfer tied at that score is worth 20 points. Subtract two points for each stroke above the low, down to zero. Only your starters with a completed round score round points.</p>
       <p className="rules-example"><strong>When the low is 60</strong><br />A starter shooting 60 scores 20. A 63 scores 14. A 73 scores 0.</p>
       <p>Completed rounds still count after a cut, withdrawal, or disqualification. An unfinished round earns zero. Playoff holes settle the official finish and earn no separate round points.</p>
+      {league && <p>Open Scoring trials on the tournament standings to compare an eight-stroke taper and a +2 eagle bonus. Trial standings are separate from official results.</p>}
       <h3>Finish bonuses</h3>
       <p><strong>1st</strong> earns 20 points. <strong>2nd</strong> earns 10. <strong>3rd</strong> earns 5. Tied golfers receive the bonus for their official finishing place.</p>
       <p>A golfer must start at least once to earn a finish bonus for your team. A prior starter can earn it from the bench on Sunday.</p>
@@ -98,7 +100,7 @@ export function GameRules({ league }) {
 
 export default function RulesPage() {
   return <main className="ltg-page league-page">
-    <PageHeader title="Rules" navigationLabel="Site navigation" navigation={<Link to="/leagues">My leagues</Link>} />
+    <PageHeader title="Rules" navigationLabel="Site navigation" navigation={<Link to="/leagues">League</Link>} />
     <GameRules />
   </main>;
 }

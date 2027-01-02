@@ -22,7 +22,7 @@ import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
 import { safeSignInDestination } from "./lib/sign-in.js";
 
-import { ArchivedLeagueTeam, LeagueCompare, LeagueCreator, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
+import { ArchivedLeagueTeam, LeagueCompare, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueTeam, LeaguesPage }
   from "./pages/leagues/LeaguePages.jsx";
 import RulesPage from "./pages/RulesPage.jsx";
 import StatStrip from "./pages/StatStrip.jsx";
@@ -125,13 +125,12 @@ function HomePage() {
   const featuredPath = featured && encodeURIComponent(featured.id);
   return <main className="ltg-page yard-home">
     <PageHeader title="The Lumber Yard" home navigationLabel="The Lumber Yard" navigation={<>
-      <Link to="/leagues">My leagues</Link>
+      <Link to="/leagues">League</Link>
       <a href="#tournament-directory">Tournaments</a>
       <Link to="/season">Season standings</Link>
       <Link to="/rules">Rules</Link>
       {signedIn ? <button type="button" onClick={logout}>Sign out</button> : <Link to="/auth/login">Sign in</Link>}
     </>} />
-    {signedIn && <LeagueSpotlight />}
     {featured && <section className="directory-feature league-tournament-callout" aria-label="Featured tournament">
       <div>
         <p className="ltg-muted">{featured.status === "live" ? "In progress" :
@@ -278,7 +277,7 @@ function TournamentRoute({ Page }) {
 const router = createBrowserRouter([
   { path: "/season", element: <Season /> },
   { path: "/leagues", element: <LeaguesPage /> },
-  { path: "/leagues/new", element: <LeagueCreator /> },
+  { path: "/leagues/new", element: <Navigate to="/leagues" replace /> },
   { path: "/leagues/:leagueId", element: <LeagueHome /> },
   { path: "/leagues/:leagueId/history", element: <LeagueHistory /> },
   { path: "/leagues/:leagueId/history/teams/:record", element: <ArchivedLeagueTeam /> },
@@ -289,9 +288,10 @@ const router = createBrowserRouter([
   { path: "/rules", element: <RulesPage /> },
   { path: "/leagues/:leagueId/settings", element: <LeagueSettings /> },
   { path: "/leagues/:leagueId/teams/:teamId", element: <LeagueTeam /> },
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <LeaguesPage fallback={<HomePage />} /> },
+  { path: "/tournaments", element: <HomePage /> },
   { path: "/research/:id", element: <TournamentRoute Page={ResearchPage} /> },
-  { path: "/research", element: <Navigate to="/" replace /> },
+  { path: "/research", element: <Navigate to="/tournaments" replace /> },
   { path: "/auth/login", element: <Login /> },
   { path: "/auth/verify", element: <Verify /> },
   { path: "/lineup/:id", element: <TournamentRoute Page={LineupBuilder} /> },

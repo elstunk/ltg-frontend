@@ -89,7 +89,14 @@ try:
                 expect(row('fixture0')).to_have_attribute('data-role','Starter')
                 page.set_viewport_size({"width": 320, "height": 800})
             page.get_by_role('radio', name='Captain fixture0').check()
+            if event == 2:
+                page.get_by_role('checkbox', name='Auto-swap cut starters').check()
+                page.get_by_label('First Tier B alternate').select_option('fixture6')
             save()
+            if event == 2:
+                page.reload()
+                expect(page.get_by_role('checkbox', name='Auto-swap cut starters')).to_be_checked()
+                expect(page.get_by_label('First Tier B alternate')).to_have_value('fixture6')
             if event == 1:
                 captain_card = row('fixture0')
                 expect(captain_card).to_have_attribute('data-role','Starter')
