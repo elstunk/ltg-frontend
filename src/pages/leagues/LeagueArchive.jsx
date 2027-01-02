@@ -18,12 +18,60 @@ export function CareerStats({ career }) {
     ["Win rate",career.winRate == null ? "—" : number.format(career.winRate * 100) + "%"],
     ["Segment wins",amount(career.segmentWins)], ["Majors",amount(career.majors)],
     ["Since last win",amount(career.lastTournamentWin)], ["Turkeys",amount(career.turkey)],
-    ["Carps",amount(career.carp)], ["Final Group",amount(career.finalGroup)]
+    ["Carps",amount(career.carp)], career.powerRating == null
+      ? ["Final Group",amount(career.finalGroup)] : ["Power rating",amount(career.powerRating)]
   ];
   return <dl className="league-figures archive-figures">
     {data.map(([label,value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
   </dl>;
+}
+
+function careerTeamPath(base, row, record) {
+  return row.memberId ? base + "/teams/" + row.memberId : base + "/history/teams/" + record;
+}
+
+function RankingChart({ rows, max, baseline }) {
+  return <ol className="career-chart">
+    {rows.map(row => <li key={row.key}>
+      <div className="career-chart-label">
+        <div>{row.path ? <Link to={row.path}>{row.name}</Link> : <strong>{row.name}</strong>}
+          {row.status && <small data-active={row.active}>{row.status}</small>}
+        </div>
+        <strong>{row.value}</strong>
+      </div>
+      <div className="career-chart-track" aria-hidden="true">
+        <span className="career-chart-fill" data-active={row.active} style={{ width:(100 * row.score / max) + "%" }} />
+        {baseline != null && <span className="career-chart-baseline" style={{left:(100 * baseline / max) + "%"}} />}
+      </div>
+    </li>)}
+  </ol>;
+}
+
+export function CareerCharts({ archive, base, Panel }) {
+  const teams = archive.teams.map((row,index) => ({ ...row, record:index + 1 }));
+  const streaks = archive.salmonHallOfFame;
+  const power = archive.powerRanking;
+  const ratings = power ? teams.filter(row => row.active && Number.isFinite(row.powerRating))
+    .sort((a,b) => b.powerRating - a.powerRating || a.team.localeCompare(b.team)) : [];
+  if (!streaks.length && !ratings.length) return null;
+  return <div className="league-overview career-charts">
+    {!!streaks.length && <Panel title="Salmon Hall of Fame">
+      <RankingChart max={Math.max(1,...streaks.map(row => row.tournaments))} rows={streaks.map((row,index) => {
+        const team = teams.find(team => team.manager === row.manager);
+        const active = activeRecord(row);
+        return { key:index, name:row.manager, path:team && careerTeamPath(base,team,team.record), score:row.tournaments,
+          value:amount(row.tournaments) + " tournaments", active,
+          status:active ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak" };
+      })} />
+    </Panel>}
+    {!!ratings.length && <Panel title="Power rankings">
+      <p className="ltg-muted">Last {power.lookbackMonths} months through {careerEventDate.format(new Date(power.asOf))}. The line at 100 marks league-average performance.</p>
+      <RankingChart max={Math.max(110,...ratings.map(row => row.powerRating))} baseline={100}
+        rows={ratings.map(row => ({key:row.record, name:row.team, path:careerTeamPath(base,row,row.record),
+          score:row.powerRating,value:amount(row.powerRating)}))} />
+    </Panel>}
+  </div>;
 }
 
 export function CareerArchive({ archive, base, Panel }) {
@@ -39,16 +87,8 @@ export function CareerArchive({ archive, base, Panel }) {
       ["Recorded events",(archive.results ?? []).filter(row => row.kind === "event").length],
       ["Hall of Fame streaks",archive.salmonHallOfFame.length]
     ]} />
+    <CareerCharts archive={archive} base={base} Panel={Panel} />
     {archive.results?.length > 0 && <ArchivedResults results={archive.results} teams={archive.teams} base={base} Panel={Panel} />}
-    <Panel title="Salmon Hall of Fame">
-      <ol className="league-list salmon-streaks">
-        {archive.salmonHallOfFame.map((row,index) => <li key={index}>
-          <div><strong>{row.manager}</strong><small className={activeRecord(row) ? "archive-active" : ""}>
-            {activeRecord(row) ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak"}
-          </small></div><strong>{row.tournaments} tournaments</strong>
-        </li>)}
-      </ol>
-    </Panel>
     <Panel title="Career records">
       <p className="ltg-muted">Excel snapshot from {archive.snapshotDate}. Turkey means three wins in a row. Carp means a full season without a win.</p>
       <div className="archive-controls">
@@ -61,7 +101,7 @@ export function CareerArchive({ archive, base, Panel }) {
         </select></label>
       </div>
       <div className="archive-grid">{rows.map(row => <article key={row.team} className="archive-card">
-        <h3><Link to={row.memberId ? base + "/teams/" + row.memberId : base + "/history/teams/" + row.record}>{row.team}</Link></h3>
+        <h3><Link to={careerTeamPath(base,row,row.record)}>{row.team}</Link></h3>
         <p className="ltg-muted">{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</p>
         <details className="golfer-history">
           <summary>{amount(row.tournamentWins)} wins in {amount(row.tournaments)} starts <span>Career stats</span></summary>

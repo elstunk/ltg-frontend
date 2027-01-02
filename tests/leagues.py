@@ -38,7 +38,7 @@ settings = {
                 "editable": True, "selected": False}],
 }
 career = {"team": "The Rams", "manager": "Sample Manager", "memberId": 23, "active": True,
-          "tournaments": 80, "tournamentWins": 12.5, "winRate": .15625, "turkey": 1}
+          "tournaments": 80, "tournamentWins": 12.5, "winRate": .15625, "turkey": 1, "powerRating": 142.5}
 historical = [{"name": "An Archived Open", "winner": "Future Manager", "date": "2026-04-12", "payoutCents": 27500,
                "kind": "event", "segment": 2, "major": True},
               {"name": "Full Season Winner", "winner": "Sample Manager", "date": "2026-08-26", "payoutCents": 25000,
@@ -48,7 +48,8 @@ archive = {"snapshotDate": "2026-12-30", "teams": [
              "tournaments": 60, "tournamentWins": 8, "winRate": .133},
     {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
              "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
-    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "Record", "tournaments": 22}], "results": historical}
+    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "ACTIVE", "tournaments": 22}],
+    "powerRanking": {"asOf": "2026-08-26", "lookbackMonths": 24}, "results": historical}
 career_wins = [{"name": name, "winner": "Sample Manager", "date": date, "season": season,
                 "kind": "event", "segment": segment, "major": False, "payoutCents": 1000}
                for name, date, season, segment in [
@@ -204,6 +205,13 @@ with sync_playwright() as pw:
 
     page.get_by_role("link", name="League home").click()
     expect(page.get_by_text("Welcome to the league.")).to_be_visible()
+    stats = page.get_by_role("region", name="League stats")
+    expect(stats.get_by_role("heading", name="Salmon Hall of Fame")).to_be_visible()
+    expect(stats.get_by_text("Active streak")).to_be_visible()
+    expect(stats.get_by_role("heading", name="Power rankings")).to_be_visible()
+    expect(stats.get_by_text("142.5")).to_be_visible()
+    expect(stats.get_by_role("link", name="The Rams")).to_have_attribute("href", team_url)
+    fits(page)
     board = page.locator("#message-board")
     board.get_by_label("Message to the league").fill("Good luck <team>!")
     board.get_by_role("button", name="Post message").click()
@@ -228,6 +236,7 @@ with sync_playwright() as pw:
     page.get_by_label("Segment", exact=True).select_option("2")
     expect(page.get_by_text("Tiger Woods", exact=True)).to_have_count(0)
     expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("12.5")
+    expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("142.5")
     season = page.get_by_label("Archived season")
     wins = page.locator(".archive-win-list li")
     names = wins.locator("div > strong")
@@ -247,7 +256,8 @@ with sync_playwright() as pw:
     expect(page.get_by_text("An Archived Open", exact=True)).to_be_visible()
     page.get_by_label("Filter career teams").select_option("active")
     expect(page.get_by_role("heading", name="Alumni Team")).to_have_count(0)
-    expect(page.get_by_role("link", name="The Rams")).to_be_visible()
+    career_records = page.get_by_role("heading", name="Career records").locator("..")
+    expect(career_records.get_by_role("link", name="The Rams")).to_be_visible()
     fits(page)
     page.get_by_role("link", name="Finance").click()
     expect(page.get_by_text("$250", exact=False)).to_be_visible()

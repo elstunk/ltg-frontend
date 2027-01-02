@@ -402,11 +402,19 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .archive-figures { margin: 8px 0 0; }
 .archive-controls { display: flex; flex-wrap: wrap; gap: 8px 15px; margin-bottom: 12px; }
 .archive-controls label { display: grid; gap: 4px; font-size: .9rem; }
-.salmon-streaks { counter-reset: salmon; }
-.salmon-streaks li { counter-increment: salmon; justify-content: start; }
-.salmon-streaks li::before { content: counter(salmon) "."; min-width: 2ch; }
-.salmon-streaks li > strong { margin-left: auto; text-align: right; }
-.salmon-streaks .archive-active { font-weight: 700; color: var(--ltg-forest); }
+.career-charts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.career-chart { margin: 0; padding-inline-start: 1.7rem; font-variant-numeric: tabular-nums; }
+.career-chart li { padding: .35rem 0; }
+.career-chart-label { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.career-chart-label div { min-width: 0; overflow-wrap: anywhere; }
+.career-chart-label small { display: block; }
+.career-chart-label > strong { text-align: right; flex-shrink: 0; }
+.career-chart-label [data-active="true"] { font-weight: 700; color: #72500a; }
+.career-chart-track { position: relative; height: .45rem; margin-top: .24rem; background: var(--line); border-radius: 4px; }
+.career-chart-fill { display: block; height: 100%; border-radius: inherit; background: #52785a; }
+.career-chart-fill[data-active="true"] { background: #a16e13; }
+.career-chart-baseline { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ltg-forest); }
+@media (max-width: 780px) { .career-charts { grid-template-columns: minmax(0,1fr); } }
 .finance-buy-in { font: bold 1.7rem Georgia, serif; }
 .finance-buy-in small { font: normal .95rem system-ui, sans-serif; }
 .money-list strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }

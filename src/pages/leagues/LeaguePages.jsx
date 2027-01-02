@@ -2,7 +2,7 @@ import React, { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
-import { ArchiveImport, ArchivedResults, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
+import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
@@ -351,9 +351,13 @@ export function LeagueHome() {
   const league = result.data;
   const messagesPath = base + "/messages";
   const messages = useLeagueData(league ? messagesPath : null);
+  const history = useLeagueData(league?.has_history ? base + "/history" : null);
+  const archive = history.data?.archive;
+  const hasCharts = !!(archive?.salmonHallOfFame.length || archive?.powerRanking);
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
+    {hasCharts && <a href="#league-stats">League stats</a>}
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
     <a href="#message-board">Message board</a>
@@ -365,6 +369,10 @@ export function LeagueHome() {
         {league.seasons.map(year => <option key={year}>{year}</option>)}
       </select></label>}
       <LeagueOverview key={league.season} league={league} params={params} setParams={setParams} />
+      {hasCharts && <section id="league-stats" aria-labelledby="league-stats-title">
+        <h2 id="league-stats-title">League stats</h2>
+        <CareerCharts archive={archive} base={base} Panel={Panel} />
+      </section>}
       <LeagueMessages key={league.id} result={messages} teamPath={id => teamPath(league.id,id)}
         loadOlder={before => leagueApi(messagesPath + "?before=" + encodeURIComponent(before))}
         publish={body => leagueApi(messagesPath,{method:"POST",body})} />
