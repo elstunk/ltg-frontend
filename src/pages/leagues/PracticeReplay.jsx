@@ -316,6 +316,8 @@ export default function PracticeReplay({ initial, save, advance, reset, leaguePa
     <section className="league-panel practice-intro">
       <h2>{game.title}</h2>
       <div className="league-panel-body">
+        <p className="practice-stage"><strong>{game.finished ? "Replay complete" :
+          game.played ? `Round ${game.played + 1} of 4 next` : "Round 1 of 4"}</strong></p>
         <p>Play four rounds against {game.teams.length-1} sample lineups. Scores come from the 2026 event. Tiers and opposing picks are made for practice.</p>
         <p className="ltg-muted">You control when each round starts. Replay points stay here.</p>
         {game.played > 0 && <p><a href="#practice-compare">Compare rosters</a></p>}

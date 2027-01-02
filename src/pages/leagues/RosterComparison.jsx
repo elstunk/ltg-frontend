@@ -87,6 +87,7 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
   const shared = new Set(left.roster.filter(golfer => right.roster.some(pick => pick.id === golfer.id)).map(golfer => golfer.id));
   const included = golfer => filter === "all" || shared.has(golfer.id) === (filter === "shared");
   const options = team => <option key={team.id} value={team.id}>{team.name}{team.id === ownTeamId ? " (your team)" : ""}</option>;
+  const margin = Number.isFinite(left.total) && Number.isFinite(right.total) ? left.total - right.total : null;
   return <section className="league-panel roster-compare" id={panelId}>
     <h2 ref={headingRef} tabIndex={-1}>Compare rosters</h2>
     <div className="league-panel-body">
@@ -106,6 +107,8 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
           <option value="shared">Shared picks</option>
         </select></label>
       </div>
+      {margin != null && <p className="compare-margin">{margin === 0 ? "Tied on points" :
+        <><strong>{margin > 0 ? left.name : right.name}</strong> leads by {points(Math.abs(margin))} pts</>}</p>}
       <table className="compare-table">
         <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
           <span className="team-badge-name"><TeamBadge name={team.name} logo={logos?.[team.id]} /><span>{team.name}</span></span>

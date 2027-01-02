@@ -129,6 +129,7 @@ with sync_playwright() as pw:
         "scoring": "ltg", "final": True, "leaderboard": [
             {"entry_id": 7, "rank": 1, "total": 23.75, "captain_points": 23.75, "bonus": 6.25, "daily": [17.5, 0]}]}))
     page.reload()
+    page.locator(".board-entry summary").click()
     expect(page.get_by_text("Captain: 23.75", exact=True)).to_be_visible()
     expect(page.get_by_text("R1 17.5", exact=True)).to_be_visible()
     expect(page.get_by_text("R2 0", exact=True)).to_be_visible()

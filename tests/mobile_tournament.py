@@ -140,6 +140,7 @@ try:
                 expect(row('fixture8')).to_have_attribute('data-role','Starter')
                 command('finish')
                 page.goto(base+'/leaderboard/1')
+                page.locator('.board-entry summary').first.click()
                 expect(page.get_by_text('Captain: 67.5')).to_be_visible()
                 expect(page.get_by_role('heading',name='Leaderboard')).to_be_visible()
                 expect(page.get_by_label('Golf field round lows')).to_contain_text('R1 low')

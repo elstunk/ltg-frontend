@@ -8,6 +8,7 @@ import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
 import GolfNews from "../GolfNews.jsx";
+import PageHeader, { formatEventDate } from "../PageHeader.jsx";
 import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
@@ -59,13 +60,8 @@ function useLeagueData(path) {
 
 function Frame({ title, children, navigation, logo }) {
   return <main className="ltg-page league-page">
-    <header className="ltg-banner league-masthead">
-      <Link to="/">The Lumber Yard</Link>
-      <h1 className={logo ? "league-logo-title" : undefined}>
-        {logo && <img className="team-logo" src={logoSource(logo)} alt="" />}{title}
-      </h1>
-      <nav aria-label="League navigation"><Link to="/leagues">My leagues</Link>{navigation}</nav>
-    </header>
+    <PageHeader title={title} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
+      navigation={<>{title !== "My leagues" && <Link to="/leagues">My leagues</Link>}{navigation}</>} />
     {children}
   </main>;
 }
@@ -369,6 +365,7 @@ export function LeagueHome() {
     {hasCharts && <a href="#league-stats">League stats</a>}
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
+    <a href="#league-schedule">Schedule</a>
     <a href="#message-board">Message board</a>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
@@ -386,10 +383,11 @@ export function LeagueHome() {
         loadOlder={before => leagueApi(messagesPath + "?before=" + encodeURIComponent(before))}
         publish={body => leagueApi(messagesPath,{method:"POST",body})} />
       <div className="league-overview league-secondary">
-        <Panel title="League schedule">
+        <Panel title="League schedule" id="league-schedule">
           {league.events.length ? <ul className="league-list">{league.events.map(event => <li key={event.id}>
             <Link to={(event.final ? "/leaderboard/" : "/research/") + event.id}>{event.name}</Link>
-            <small>Segment {event.segment}{event.final ? " · Final" : ""}</small>
+            <small>{[formatEventDate(event.startsAt),`Segment ${event.segment}`,event.final ? "Final" :
+              event.status === "live" ? "Live" : ""].filter(Boolean).join(" · ")}</small>
           </li>)}</ul> : <p>Your commissioner can add tournaments once they’re available.</p>}
         </Panel>
         <Panel title="Teams">
@@ -553,8 +551,15 @@ function SettingsForm({ data, base, refresh }) {
   }
   const drive = data.oneDrive;
   return <>
+    <nav className="rules-topics" aria-label="Commissioner tasks">
+      <a href="#league-details">Details</a><a href="#league-invites">Invitations</a>
+      <a href="#league-tournaments">Tournaments</a>
+      {drive && <a href="#league-sync">OneDrive</a>}
+      {data.teams && <a href="#league-history-import">History import</a>}
+      {finance.data && <a href="#league-finance-settings">Finance</a>}
+    </nav>
     {action.notice}
-    <Panel title="League details">
+    <Panel title="League details" id="league-details">
       <form className="league-form" onSubmit={submit}>
         <label>League name<input name="name" defaultValue={data.name} maxLength={60} required /></label>
         <label>Announcement<textarea name="announcement" defaultValue={data.announcement} maxLength={500} rows={4} /></label>
@@ -562,7 +567,7 @@ function SettingsForm({ data, base, refresh }) {
         <button className="league-primary" disabled={action.busy}>Save settings</button>
       </form>
     </Panel>
-    <Panel title="Invitations">
+    <Panel title="Invitations" id="league-invites">
       <p>Invited managers can accept from My Leagues when they sign in. Share the site link with them privately.</p>
       <form className="league-form" onSubmit={invite}>
         <label>Manager email<input type="email" name="email" required /></label>
@@ -573,7 +578,7 @@ function SettingsForm({ data, base, refresh }) {
         <button disabled={action.busy} onClick={() => update(base + "/invitations/" + invite.id, {method:"DELETE"})}>Revoke</button>
       </li>)}</ul>}
     </Panel>
-    {drive && <Panel title="OneDrive career sync">
+    {drive && <Panel title="OneDrive career sync" id="league-sync">
       {params.get("onedrive") === "failed" && <p role="alert">OneDrive could not connect. Select the account with Lumber Yard.xlsx and try again.</p>}
       {drive.error && <p role="status">{drive.error}</p>}
       {drive.checkedAt && <p>Last checked {new Date(drive.checkedAt).toLocaleString()}</p>}
@@ -588,7 +593,7 @@ function SettingsForm({ data, base, refresh }) {
           <button type="button" disabled={action.busy} onClick={() => update(base + "/onedrive/refresh",{method:"POST"})}>Check for updates</button>}
       </div>
     </Panel>}
-    {data.teams && <Panel title="Lumber History import">
+    {data.teams && <Panel title="Lumber History import" id="league-history-import">
       <ArchiveImport teams={data.teams} save={async body => {
         await leagueApi(base + "/history", {method:"PUT",body});
         finance.refresh();
@@ -596,7 +601,7 @@ function SettingsForm({ data, base, refresh }) {
     </Panel>}
     {finance.data && <FinanceSettings finance={finance.data} Panel={Panel} update={(path,body) =>
       leagueApi(base + "/finance" + path, {method:"PATCH",body})} />}
-    <Panel title="League tournaments">
+    <Panel title="League tournaments" id="league-tournaments">
       <p>Choose from available tournaments. Each selection locks at first tee.</p>
       {!data.events.length ? <p>No tournaments are available to select yet.</p> : <ul className="league-list">{data.events.map(event => <li key={event.id}>
         <div>{event.name}<small>{event.season} · Segment {event.segment}</small></div>
@@ -695,7 +700,7 @@ function TeamDetail({ team, base, path, refresh }) {
       <option value="">All segments</option>
       {boardNames.slice(1).map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
     </select></label>}
-    <Panel title="Tournament history">
+    <Panel title="Tournament history" id="team-tournaments">
       {entries.length ? <div className="golfer-history">{entries.map(entry => {
         const golferScores = new Map(entry.golferResults.map(score => [score.id,score]));
         return <details key={entry.id}>
@@ -730,7 +735,7 @@ function TeamDetail({ team, base, path, refresh }) {
       <CareerStats career={team.career} />
     </Panel>}
     {team.historicalResults?.length > 0 && <ArchivedResults results={team.historicalResults} Panel={Panel} />}
-    {team.own && <Panel title="Team settings">
+    {team.own && <Panel title="Team settings" id="team-settings">
       <form className="league-form league-rename" onSubmit={rename}>
         <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
         <button disabled={action.busy}>Rename team</button>{action.notice}
@@ -748,8 +753,10 @@ export function LeagueTeam() {
   const path = teamPath(leagueId, teamId);
   const result = useLeagueData(path);
   const base = leaguePath(leagueId);
-  return <Frame title={result.data?.name || "Team"} logo={result.data?.logo} navigation={result.data?.hasHistory ?
-    <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}>
+  return <Frame title={result.data?.name || "Team"} logo={result.data?.logo} navigation={<>
+    {result.data?.hasHistory ? <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}
+    {result.data?.own && <a href="#team-settings">Team settings</a>}
+  </>}>
     {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} base={base} path={path} refresh={result.refresh} />}
   </Frame>;
 }

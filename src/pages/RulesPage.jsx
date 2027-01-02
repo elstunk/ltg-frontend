@@ -1,5 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import PageHeader from "./PageHeader.jsx";
+import StatStrip from "./StatStrip.jsx";
 
 const topics = [
   ["teams", "Rosters and tiers"],
@@ -20,6 +22,10 @@ export function GameRules({ league }) {
   const leagueExtras = league && (league.has_history || league.buy_in_cents != null);
   const sections = leagueExtras ? [...topics, ["league-notes", "League traditions and buy-in"]] : topics;
   return <>
+    <StatStrip label="Rules at a glance" stats={[
+      ["Roster",8,"2 A · 4 B · 2 C"],["Starters",4,"1 A · 2 B · 1 C"],["Captain","1.25×","All earned points"],
+      ["Uses per golfer",3,"Per segment"]
+    ]} />
     <nav className="rules-topics" aria-label="Rules contents">
       {sections.map(([id, title]) => <a key={id} href={"#" + id}>{title}</a>)}
     </nav>
@@ -92,11 +98,7 @@ export function GameRules({ league }) {
 
 export default function RulesPage() {
   return <main className="ltg-page league-page">
-    <header className="ltg-banner">
-      <Link to="/">The Lumber Yard</Link>
-      <h1>Rules</h1>
-      <nav aria-label="Site navigation"><Link to="/leagues">My leagues</Link></nav>
-    </header>
+    <PageHeader title="Rules" navigationLabel="Site navigation" navigation={<Link to="/leagues">My leagues</Link>} />
     <GameRules />
   </main>;
 }

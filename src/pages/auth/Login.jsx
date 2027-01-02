@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
+import PageHeader from "../PageHeader.jsx";
 import { safeSignInDestination } from "../../lib/sign-in.js";
 
 export default function Login() {
@@ -30,10 +31,7 @@ export default function Login() {
   }
 
   return <main className="ltg-page login-page">
-    <header className="ltg-banner">
-      <Link to="/">The Lumber Yard</Link>
-      <h1>Sign in</h1>
-    </header>
+    <PageHeader title="Sign in" />
     <div className="login">
       <p>Use the email address associated with your league. We’ll send you a one-time sign-in link.</p>
       <form onSubmit={handleSubmit}>

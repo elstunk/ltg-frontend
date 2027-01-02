@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../lib/tournaments.js";
-import StatStrip, { average } from "./StatStrip.jsx";
+import PageHeader from "./PageHeader.jsx";
+import StatStrip, { average, formatStat } from "./StatStrip.jsx";
 
 const labels = ["Overall", "Segment 1", "Segment 2", "Segment 3"];
 
@@ -37,36 +38,48 @@ export default function Season() {
   const board = data?.boards[tab] ?? [];
 
   return <main className="ltg-page season">
-    <header className="ltg-banner">
-      <Link to="/">The Lumber Yard</Link>
-      <h1>Season standings</h1>
-    </header>
-    {years?.length > 0 && <select aria-label="Season" value={year} onChange={e => setYear(e.target.value)}>
+    <PageHeader title="Season standings" navigationLabel="League navigation"
+      navigation={<><Link to="/leagues">My leagues</Link><Link to="/rules">Rules</Link></>} />
+    {years?.length > 0 && <label className="league-season">Season <select value={year} onChange={e => setYear(e.target.value)}>
       {years.map(y => <option key={y}>{y}</option>)}
-    </select>}
+    </select></label>}
     {error ? <p role="alert">Standings unavailable. <button onClick={() => location.reload()}>Retry</button></p>
       : years?.length === 0 ? <p>No season schedule has been published yet.</p>
       : !data ? <p role="status">Loading standings…</p> : <>
-        <nav aria-label="Standings">
-          {labels.map((name,i) => <button key={name} aria-pressed={tab === i} onClick={() => setTab(i)}>{name}</button>)}
-        </nav>
+        <section className="league-panel">
+          <h2>Season scorecard</h2>
+          <div className="league-panel-body">
+            <nav className="score-tabs" aria-label="Standings">
+              {labels.map((name,i) => <button key={name} aria-pressed={tab === i} onClick={() => setTab(i)}>{name}</button>)}
+            </nav>
+            <p className="ltg-muted">{tab ? "One lowest score is dropped. The drop updates after each event." :
+              "All finalized tournament scores count."}</p>
+            {board.length ? <div className="stat-table-scroll" role="region" aria-label={labels[tab] + " standings"} tabIndex={0}>
+              <table className="league-standings">
+                <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Played</th>
+                  {tab > 0 && <th scope="col">Drop</th>}<th scope="col">Points</th></tr></thead>
+                <tbody>{board.map(row => <tr key={row.manager}>
+                  <td>{row.rank}</td><th scope="row">{row.manager}</th><td>{row.played}</td>
+                  {tab > 0 && <td>{formatStat(row.dropped)}</td>}<td><strong>{formatStat(row.total)}</strong></td>
+                </tr>)}</tbody>
+              </table>
+            </div> : <p>No final scores yet.</p>}
+          </div>
+        </section>
         <StatStrip label={`${labels[tab]} season statistics`} stats={[
           ["Scheduled",events.length],["Finalized",events.filter(event => event.final).length],
           ["Teams scored",board.length],
           ...(board.length ? [["Leading points",board[0].total],["Average points",average(board.map(row => row.total))]] : [])
         ]} />
-        <p>{tab ? "One lowest score is dropped. The drop updates after each event." : "All finalized tournament scores count."}</p>
-        {board.length ? <table>
-          <thead><tr><th>Rank</th><th>Team</th><th>Played</th>{tab > 0 && <th>Drop</th>}<th>Points</th></tr></thead>
-          <tbody>{board.map(row => <tr key={row.manager}>
-            <td>{row.rank}</td><td>{row.manager}</td><td>{row.played}</td>
-            {tab > 0 && <td>{row.dropped}</td>}<td><strong>{row.total}</strong></td>
-          </tr>)}</tbody>
-        </table> : <p>No final scores yet.</p>}
-        <h2>Schedule</h2>
-        {events.map(e => <p key={e.id}>
-          Segment {e.segment} · <Link to={e.final ? "/leaderboard/" + e.id : "/lineup/" + e.id}>{e.name}</Link>
-        </p>)}
+        <section className="league-panel">
+          <h2>Schedule</h2>
+          <div className="league-panel-body">
+            {events.length ? <ul className="league-list">{events.map(event => <li key={event.id}>
+              <Link to={event.final ? "/leaderboard/" + event.id : "/lineup/" + event.id}>{event.name}</Link>
+              <small>Segment {event.segment}{event.final ? " · Final" : ""}</small>
+            </li>)}</ul> : <p>No tournaments in this segment.</p>}
+          </div>
+        </section>
       </>}
   </main>;
 }

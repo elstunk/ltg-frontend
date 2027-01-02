@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { loadResearch } from "../../lib/tournaments.js";
+import PageHeader, { formatEventDate, TournamentNav } from "../PageHeader.jsx";
 import StatStrip, { average, formatStat, sum } from "../StatStrip.jsx";
 
 const formColumns = [
@@ -29,6 +30,8 @@ export default function ResearchPage() {
   const [tier,setTier] = useState("");
   const [sort,setSort] = useState("name");
   const [descending,setDescending] = useState(false);
+  const [selected,setSelected] = useState(null);
+  const [attempt,setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,7 +43,7 @@ export default function ResearchPage() {
       if (!controller.signal.aborted) setError(error.message);
     });
     return () => controller.abort();
-  }, [id]);
+  }, [id,attempt]);
 
   const field = useMemo(() => fieldPlayers(data?.player_form ?? []),[data]);
   const tiers = [...new Set(field.map(player => player.tier).filter(Boolean))].sort();
@@ -60,54 +63,35 @@ export default function ResearchPage() {
     });
   const key = encodeURIComponent(id);
   return <main className="ltg-page research-page">
-    <header className="ltg-banner">
-      <Link to="/">The Lumber Yard</Link>
-      <h1>Tournament research</h1>
-      {data?.meta?.name && <p>{data.meta.name}</p>}
-      {data?.meta?.start_date && <p className="research-event-meta">
-        {data.meta.start_date.slice(0,10)}
-        {data.meta.end_date && data.meta.end_date.slice(0,10) !== data.meta.start_date.slice(0,10) &&
-          " – " + data.meta.end_date.slice(0,10)}
-        {data.meta.tour && " · " + data.meta.tour}
-      </p>}
-      <nav aria-label="Tournament">
-        <Link to={`/leaderboard/${key}`}>Leaderboard</Link>
-        {!data?.field_only && !data?.unavailable && <Link to={`/lineup/${key}`}>Build lineup</Link>}
-      </nav>
-    </header>
-    {error ? <p role="alert">{error}</p> : !data ? <p role="status">Loading research…</p> : !field.length ? <>
+    <PageHeader title="Tournament research" subtitle={data?.meta?.name}
+      details={data && [formatEventDate(data.meta?.start_date,data.meta?.end_date),data.meta?.tour].filter(Boolean).join(" · ")}
+      navigationLabel="Tournament" navigation={<TournamentNav id={id}
+        canBuild={Boolean(data && !data.field_only && !data.unavailable && data.meta?.status !== "completed")} />} />
+    {error ? <div role="alert" className="page-alert">{error} <button onClick={() => setAttempt(value => value + 1)}>Retry</button></div> : !data ? <p role="status">Loading research…</p> : !field.length ? <>
       <p role="status">{data.field_only && data.meta?.status === "upcoming" ?
         "Field pending. Check back when the player list is published." : "Player data is unavailable for this tournament."}</p>
       <Link to="/">Choose another tournament</Link>
     </> : <>
-      <StatStrip label="Tournament field statistics" stats={[
-        ["Golfers",field.length],
-        ...(data.field_strength?.metric != null ? [["Field strength",data.field_strength.metric]] : []),
-        ...(countries.size ? [["Countries",countries.size]] : []),
-        ...tiers.map(tier => [`Tier ${tier}`,field.filter(player => player.tier === tier).length]),
-        ...(scores.length ? [["Completed rounds",scores.length],["Low round",Math.min(...scores)],["Avg strokes",average(scores)]] : []),
-        ...(columns.some(([column]) => column === "tee") ? [["Tee times posted",field.filter(player => player.tee != null).length]] : [])
-      ]} />
-      {roundColumns.length > 0 && <StatStrip label="Field low by round" stats={roundColumns.map(round => {
-        const posted = field.filter(player => player.rounds[round] != null);
-        return [`R${round} low`,Math.min(...posted.map(player => player.rounds[round])),`${posted.length} completed`];
-      })} />}
       <section className="league-panel">
         <h2>Tournament field</h2>
         <div className="league-panel-body">
+          {tiers.length > 0 && <div className="score-tabs" role="group" aria-label="Golfer tiers">
+            <button type="button" aria-pressed={!tier} onClick={() => setTier("")}>All golfers</button>
+            {tiers.map(value => <button key={value} type="button" aria-pressed={tier === value}
+              onClick={() => setTier(value)}>Tier {value}</button>)}
+          </div>}
           <div className="board-controls">
             <label>Search players<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
-            {tiers.length > 0 && <label>Tier<select value={tier} onChange={e => setTier(e.target.value)}>
-              <option value="">All tiers</option>{tiers.map(value => <option key={value}>{value}</option>)}
-            </select></label>}
             {columns.length > 1 && <label>Sort by<select value={ordering} onChange={e => setSort(e.target.value)}>
               {columns.map(([column,name]) => <option key={column} value={column}>{name}</option>)}
             </select></label>}
             <button type="button" className="ltg-compact" aria-pressed={descending}
-              onClick={() => setDescending(value => !value)}>Descending</button>
+              onClick={() => setDescending(value => !value)}>{ordering === "name" ?
+                (descending ? "Z–A" : "A–Z") : (descending ? "High to low" : "Low to high")}</button>
           </div>
           <p role="status" className="ltg-muted">{filtered.length} of {field.length} players
             {scores.length > 0 && " · Completed rounds only"}</p>
+          {filtered.length === 0 && <p>No golfers match your search and tier.</p>}
           {filtered.length > 0 && <div className="stat-table-scroll" role="region" aria-label="Golfer research table" tabIndex={0}>
             <table className="stat-table">
               <thead><tr><th scope="col">Golfer</th>
@@ -118,10 +102,8 @@ export default function ResearchPage() {
                 {columns.some(([column]) => column === "tee") && <th scope="col">Tee time</th>}
               </tr></thead>
               <tbody>{filtered.map(player => <tr key={player.player_id}>
-                <th scope="row">{player.scores.length ? <details>
-                  <summary>{player.name}</summary>
-                  <small>{player.scores.length} completed · {sum(player.scores)} strokes</small>
-                </details> : player.name}
+                <th scope="row"><button type="button" className="text-control" onClick={() => setSelected(player)}
+                  aria-haspopup="dialog">{player.name}</button>
                 {player.country && <small>{player.country}</small>}
                 {player.withdrawn && <small>Withdrawn</small>}</th>
                 {tiers.length > 0 && <td>{formatStat(player.tier)}</td>}
@@ -135,6 +117,44 @@ export default function ResearchPage() {
           </div>}
         </div>
       </section>
+      {selected && <FieldScorecard player={selected} form={form} close={() => setSelected(null)} />}
+      <StatStrip label="Tournament field statistics" stats={[
+        ["Golfers",field.length],
+        ...(data.field_strength?.metric != null ? [["Field strength",data.field_strength.metric]] : []),
+        ...(countries.size ? [["Countries",countries.size]] : []),
+        ...tiers.map(tier => [`Tier ${tier}`,field.filter(player => player.tier === tier).length]),
+        ...(scores.length ? [["Completed rounds",scores.length],["Low round",Math.min(...scores)],["Avg strokes",average(scores)]] : []),
+        ...(columns.some(([column]) => column === "tee") ? [["Tee times posted",field.filter(player => player.tee != null).length]] : [])
+      ]} />
+      {roundColumns.length > 0 && <StatStrip label="Field low by round" stats={roundColumns.map(round => {
+        const posted = field.filter(player => player.rounds[round] != null);
+        return [`R${round} low`,Math.min(...posted.map(player => player.rounds[round])),`${posted.length} completed`];
+      })} />}
     </>}
   </main>;
+}
+
+
+function FieldScorecard({ player, form, close }) {
+  const dialog = useRef(null);
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  return <dialog ref={dialog} className="golfer-scorecard" aria-labelledby="field-scorecard-title" onClose={close}>
+    <header>
+      <div><h2 id="field-scorecard-title">{player.name}</h2>
+        <p>{[player.country,player.tier && "Tier " + player.tier,player.withdrawn && "Withdrawn"].filter(Boolean).join(" · ")}</p>
+      </div>
+      <button type="button" onClick={() => dialog.current.close()}>Close</button>
+    </header>
+    <div className="golfer-scorecard-body">
+      {player.tee != null && <p>Tee time <time dateTime={player.tee_time}>
+        {new Date(player.tee).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}
+      </time></p>}
+      {player.scores.length > 0 ? <>
+        <StatStrip label="Round strokes" stats={[1,2,3,4].map(round => [`R${round}`,player.rounds[round]])} />
+        <p>{player.scores.length} completed · {sum(player.scores)} strokes</p>
+      </> : <p>No completed rounds posted.</p>}
+      {form.some(([key]) => player[key] != null) && <StatStrip label="Recent form"
+        stats={form.filter(([key]) => player[key] != null).map(([key,label]) => [label,player[key]])} />}
+    </div>
+  </dialog>;
 }

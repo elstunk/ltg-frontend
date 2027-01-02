@@ -13,14 +13,16 @@ with sync_playwright() as pw:
         page.goto(base)
         for name, total in [("The Open", 156), ("Masters Tournament", 91),
                             ("PGA Championship", 156), ("U.S. Open", 156)]:
+            page.get_by_role("searchbox", name="Search tournaments").fill(name)
             page.get_by_role("link", name=name, exact=True).click(timeout=12000)
-            expect(page.get_by_role("status")).to_have_text(f"{total} of {total} players", timeout=12000)
+            expect(page.get_by_role("status")).to_contain_text(f"{total} of {total} players", timeout=12000)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if name == "Masters Tournament":
                 page.get_by_label("Search players").fill("mcilroy")
-                expect(page.get_by_text("Rory McIlroy")).to_be_visible()
-                expect(page.get_by_text("R1 · 67", exact=True)).to_be_visible()
-                expect(page.get_by_role("status")).to_have_text("1 of 91 players")
+                page.get_by_role("button", name="Rory McIlroy", exact=True).click()
+                expect(page.get_by_role("dialog", name="Rory McIlroy").get_by_label("Round strokes")).to_contain_text("67")
+                page.get_by_role("button", name="Close", exact=True).click()
+                expect(page.get_by_role("status")).to_contain_text("1 of 91 players")
                 page.goto(page.url.replace("/research/", "/lineup/"))
                 expect(page.get_by_role("status")).to_contain_text("read-only")
                 expect(page.get_by_role("button", name="Submit")).to_have_count(0)

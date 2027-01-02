@@ -27,6 +27,7 @@ import { ArchivedLeagueTeam, LeagueCompare, LeagueCreator, LeagueFinance, League
 import RulesPage from "./pages/RulesPage.jsx";
 import StatStrip from "./pages/StatStrip.jsx";
 import GolfNews from "./pages/GolfNews.jsx";
+import PageHeader, { formatEventDate } from "./pages/PageHeader.jsx";
 
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
@@ -71,8 +72,11 @@ function HomePage() {
   const [attempt, setAttempt] = React.useState(0);
   const [query,setQuery] = React.useState("");
   const [eventStatus,setEventStatus] = React.useState("");
+  const [page,setPage] = React.useState(0);
+  const pageSize = 12;
   const shown = list.filter(event => (!eventStatus || event.status === eventStatus) &&
     `${event.name} ${event.tour} ${event.date}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const pageIndex = Math.min(page,Math.max(0,Math.ceil(shown.length / pageSize) - 1));
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -94,7 +98,8 @@ function HomePage() {
         const tournaments = tournamentsFrom(data);
         if (controller.signal.aborted) return;
         setList(tournaments);
-        setFeatured(tournaments.find((t) => t.featured) || tournaments[0] || null);
+        setFeatured(tournaments.find(t => t.status === "live") ?? tournaments.find(t => t.featured) ??
+          tournaments.find(t => t.status === "upcoming") ?? tournaments[0] ?? null);
       })
       .catch(() => {
         if (!controller.signal.aborted) setLoadError("Unable to load tournaments. Please try again.");
@@ -117,125 +122,83 @@ function HomePage() {
     nav(`/research/${encodeURIComponent(val)}`);
   }
 
-  return (
-    <div className="ltg-page">
-      <header className="ltg-banner">
-        <h1>The Lumber Yard</h1>
-        <p>LumberTier Golf</p>
-        <nav aria-label="The Lumber Yard">
-          {signedIn ? <button onClick={logout}>Sign out</button>
-            : <Link to="/auth/login">Sign in</Link>}
-          <Link to="/leagues">My leagues</Link>
-          <Link to="/season">Season standings</Link>
-        </nav>
-      </header>
-
-      {signedIn && <LeagueSpotlight />}
-      <GolfNews />
-      <div className="league-lobby-heading"><h2>Tournament research</h2><Link to="/leagues/new">Create league</Link></div>
-      {loading && <p role="status">Loading tournaments…</p>}
-      {loadError && <div role="alert" style={styles.error}>{loadError} <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}
-      {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
-      {list.length > 0 && <StatStrip label="Tournament directory statistics" stats={[
-        ["Tournaments",list.length],["Upcoming",list.filter(event => event.status === "upcoming").length],
-        ["Live",list.filter(event => event.status === "live").length],
-        ["Completed",list.filter(event => event.completed).length]
-      ]} />}
-
-      {featured && (
-        <button
-          className="tourney-card featured"
-          style={styles.featuredCard}
-          onClick={() => nav(`/research/${encodeURIComponent(featured.id)}`)}
-        >
-          <div>
-            <div style={styles.badge}>{featured.tour || "PGA"}</div>
-            <h2 style={styles.featuredTitle}>{featured.name || "Featured Tournament"}</h2>
-            <div style={styles.featuredMeta}>
-              <span>{featured.date || featured.start_date || "Date unavailable"}</span>
-              {featured.field_strength != null && (
-                <>
-                  <span style={{ opacity: 0.7 }}>•</span>
-                  <span>Field {featured.field_strength}</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div>
-            <div style={styles.cta}>{featured.upcoming ? "Tournament details →" : featured.completed ? "View field →" : "Open Research →"}</div>
-          </div>
-        </button>
-      )}
-
-      <form onSubmit={go} style={styles.form}>
-        <input
-          aria-label="Tournament ID"
-          value={id}
-          onChange={(e) => { setId(e.target.value); setErr(""); }}
-          placeholder="Enter a tournament ID"
-          style={styles.input}
-        />
-        <button type="submit" style={styles.button}>Open</button>
-      </form>
-      {err && <div style={styles.error}>{err}</div>}
-
-
-      {!!list.length && (
-        <>
-          <h3 style={styles.sectionTitle}>All Tournaments</h3>
+  const featuredPath = featured && encodeURIComponent(featured.id);
+  return <main className="ltg-page yard-home">
+    <PageHeader title="The Lumber Yard" home navigationLabel="The Lumber Yard" navigation={<>
+      <Link to="/leagues">My leagues</Link>
+      <a href="#tournament-directory">Tournaments</a>
+      <Link to="/season">Season standings</Link>
+      <Link to="/rules">Rules</Link>
+      {signedIn ? <button type="button" onClick={logout}>Sign out</button> : <Link to="/auth/login">Sign in</Link>}
+    </>} />
+    {signedIn && <LeagueSpotlight />}
+    {featured && <section className="directory-feature league-tournament-callout" aria-label="Featured tournament">
+      <div>
+        <p className="ltg-muted">{featured.status === "live" ? "In progress" :
+          featured.status === "upcoming" ? "On the tee" : "Featured tournament"}</p>
+        <h2>{featured.name}</h2>
+        <p>{[featured.tour,formatEventDate(featured.start_date ?? featured.date, featured.end_date)].filter(Boolean).join(" · ")}</p>
+      </div>
+      <button type="button" className="tourney-card featured league-primary"
+        onClick={() => nav(`/research/${featuredPath}`)}>View tournament</button>
+    </section>}
+    <section className="league-panel directory-panel" id="tournament-directory">
+      <h2>Tournament research</h2>
+      <div className="league-panel-body">
+        {loading && <p role="status">Loading tournaments…</p>}
+        {loadError && <div role="alert" className="page-alert">{loadError} <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button></div>}
+        {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
+        {!!list.length && <>
           <div className="board-controls tournament-directory-controls">
-            <label>Search tournaments<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
-            <label>Status<select value={eventStatus} onChange={e => setEventStatus(e.target.value)}>
+            <label>Search tournaments<input type="search" value={query} onChange={e => {
+              setQuery(e.target.value); setPage(0);
+            }} /></label>
+            <label>Status<select value={eventStatus} onChange={e => { setEventStatus(e.target.value); setPage(0); }}>
               <option value="">All events</option><option value="upcoming">Upcoming</option>
               <option value="live">Live</option><option value="completed">Completed</option>
             </select></label>
           </div>
-          {!shown.length && <p>No tournaments match your filters.</p>}
-          <div style={styles.cardGrid}>
-            {shown.map((t) => {
-              const tid = t.id;
-              const title = t.name || t.title || tid;
-              return (
-                <div
-                  key={tid}
-                  className="tourney-card"
-                  style={styles.card}
-                >
-                  <div style={styles.cardHeader}>
-                    <div style={styles.cardTitle}><Link to={`/research/${encodeURIComponent(tid)}`}>{title}</Link></div>
-                    {t.tour && <div style={{ ...styles.badge, color: "#444" }}>{t.tour}</div>}
-                  </div>
-                  {(t.date || t.start_date) && <div>{t.date || t.start_date}{t.completed ? " · Completed" :
-                    t.status === "upcoming" ? " · Upcoming" : t.status === "live" ? " · Live" : ""}</div>}
-                  {t.field_strength != null && (
-                    <div style={styles.cardMetric}>Field: {t.field_strength}</div>
-                  )}
-                  <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); nav(`/leaderboard/${encodeURIComponent(tid)}`); }}
-                      style={styles.smallBtn}
-                    >
-                      Leaderboard
-                    </button>
-                    {t.completed ? (
-                      <button style={styles.smallBtn} onClick={() => nav(`/research/${encodeURIComponent(tid)}`)}>{t.upcoming ? "Details" : "View field"}</button>
-                    ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); nav(`/lineup/${encodeURIComponent(tid)}`); }}
-                      style={styles.smallBtn}
-                    >
-                      Build lineup
-                    </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  );
+          {shown.length ? <ul className="directory-list" aria-label="Tournament directory">
+            {shown.slice(pageIndex * pageSize,(pageIndex + 1) * pageSize).map(event => {
+            const key = encodeURIComponent(event.id);
+            const status = event.completed ? "Completed" : event.status === "live" ? "Live" :
+              event.status === "upcoming" ? "Upcoming" : "";
+            return <li key={event.id} className="tourney-card" data-live={status === "Live"}>
+              <div className="directory-event">
+                <Link to={`/research/${key}`}>{event.name || event.title || event.id}</Link>
+                <small>{[event.tour,formatEventDate(event.start_date ?? event.date,event.end_date)].filter(Boolean).join(" · ")}</small>
+              </div>
+              {status && <span className="directory-status">{status}</span>}
+              <div className="directory-actions">
+                <button className="ltg-compact" onClick={() => nav(`/leaderboard/${key}`)}>Leaderboard</button>
+                {!event.completed && <button className="ltg-compact directory-lineup" onClick={() => nav(`/lineup/${key}`)}>Build lineup</button>}
+              </div>
+            </li>;
+          })}</ul> : <p>No tournaments match your filters.</p>}
+          {shown.length > pageSize && <nav className="directory-pages" aria-label="Tournament pages">
+            <button type="button" className="ltg-compact" disabled={pageIndex === 0} onClick={() => setPage(pageIndex - 1)}>Previous</button>
+            <span aria-live="polite">{pageIndex * pageSize + 1}–{Math.min(shown.length,(pageIndex + 1) * pageSize)} of {shown.length}</span>
+            <button type="button" className="ltg-compact" disabled={(pageIndex + 1) * pageSize >= shown.length}
+              onClick={() => setPage(pageIndex + 1)}>Next</button>
+          </nav>}
+        </>}
+        <details className="directory-advanced">
+          <summary>Open by tournament ID</summary>
+          <form onSubmit={go} className="directory-id-form">
+            <label>Tournament ID<input value={id} onChange={e => { setId(e.target.value); setErr(""); }} /></label>
+            <button type="submit" className="ltg-compact">Open</button>
+          </form>
+        </details>
+        {err && <p role="alert" className="page-alert">{err}</p>}
+      </div>
+    </section>
+    {list.length > 0 && <StatStrip label="Tournament directory statistics" stats={[
+      ["Tournaments",list.length],["Upcoming",list.filter(event => event.status === "upcoming").length],
+      ["Live",list.filter(event => event.status === "live").length],["Completed",list.filter(event => event.completed).length]
+    ]} />}
+    <GolfNews />
+  </main>;
+
 }
 
 /* -----------------------------------------
@@ -282,7 +245,7 @@ function Verify() {
   const [title, description] = copy[status];
   return (
     <main className="ltg-page login-page">
-      <header className="ltg-banner"><Link to="/">The Lumber Yard</Link><h1>{title}</h1></header>
+      <PageHeader title={title} />
       <div className="login">
         <p role={status === "loading" ? "status" : "alert"}>{description}</p>
         {status !== "loading" && <Link to={destination.current === "/" ? "/auth/login" :
@@ -298,7 +261,7 @@ function Verify() {
 function NotFound() {
   return (
     <main className="ltg-page login-page">
-      <header className="ltg-banner"><Link to="/">The Lumber Yard</Link><h1>Page not found</h1></header>
+      <PageHeader title="Page not found" />
       <div className="login"><Link to="/">Return to The Lumber Yard</Link></div>
     </main>
   );
@@ -342,44 +305,3 @@ createRoot(document.getElementById("root")).render(
     <RouterProvider router={router} />
   </React.StrictMode>
 );
-
-/* -----------
- * Inline styles
- * ----------- */
-const styles = {
-  wrap: { fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 1060, margin: "0 auto" },
-
-  featuredCard: {
-    width: "100%",
-    display: "grid",
-    gridTemplateColumns: "1fr auto",
-    alignItems: "center",
-    padding: 22,
-    margin: "10px 0 22px",
-    borderRadius: 18,
-    border: "1px solid #ececec",
-    background: "var(--ltg-forest)",
-    color: "white",
-    textAlign: "left",
-  },
-  featuredTitle: { margin: "6px 0 2px", fontFamily: "Georgia, serif", fontSize: 26, overflowWrap: "anywhere" },
-  featuredMeta: { color: "rgba(255,255,255,.85)", fontSize: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  badge: { fontSize: 12, border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, padding: "2px 8px", background: "rgba(255,255,255,.08)", color: "#fff" },
-  cta: { background: "#f5e6ba", color: "#1d2d22", padding: "8px 12px", borderRadius: 6, fontWeight: 700 },
-
-  form: { display: "flex", gap: 10, alignItems: "center", margin: "10px 0 14px" },
-  input: { flex: 1, minWidth: 0, border: "1px solid #ddd", borderRadius: 10, padding: "12px 14px", fontSize: 15 },
-  button: { padding: "6px 10px", borderRadius: 7, border: "1px solid #ddd", background: "var(--ltg-forest)", color: "#fff", fontWeight: 600, cursor: "pointer" },
-  error: { color: "#b00020", marginBottom: 8 },
-
-  quickRow: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 },
-  quickButton: { padding: "6px 12px", border: "1px solid #ddd", borderRadius: 999, background: "#fafafa", cursor: "pointer" },
-
-  sectionTitle: { fontSize: 18, fontWeight: 700, margin: "6px 0 10px" },
-  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))", gap: 16 },
-  card: { background: "#fff", borderRadius: 14, border: "1px solid #eee", boxShadow: "0 1px 3px rgba(0,0,0,0.04)", padding: 16, cursor: "pointer" },
-  smallBtn: { padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#fff", cursor: "pointer", fontSize: 12 },
-  cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "baseline" },
-  cardTitle: { fontSize: 18, fontWeight: 600, color: "#111" },
-
-};

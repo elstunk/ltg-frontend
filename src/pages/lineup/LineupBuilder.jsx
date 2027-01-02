@@ -4,6 +4,7 @@ import { useParams, Link } from "react-router-dom";
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
 import { SlotPicker } from "./TeamScorecard.jsx";
 import LineupSheet from "./LineupSheet.jsx";
+import PageHeader, { TournamentNav } from "../PageHeader.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
@@ -343,18 +344,8 @@ function Roster({ id, data }) {
 }
 
 function Header({ id, meta }) {
-  return (
-    <header className="ltg-banner">
-      <Link to="/">The Lumber Yard</Link>
-      <h1>Lineup Builder</h1>
-      {meta?.name && <p>{meta.name}</p>}
-      <nav aria-label="Tournament">
-        <Link to={`/research/${encodeURIComponent(id)}`}>Research</Link>
-        <Link to={`/leaderboard/${encodeURIComponent(id)}`}>Leaderboard</Link>
-        <Link to="/rules">Rules</Link>
-      </nav>
-    </header>
-  );
+  return <PageHeader title="Lineup Builder" subtitle={meta?.name} navigationLabel="Tournament"
+    navigation={<><TournamentNav id={id} /><Link to="/rules">Rules</Link></>} />;
 }
 
 function fmt(n) {

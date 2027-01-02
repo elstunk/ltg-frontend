@@ -57,7 +57,7 @@ export function CareerCharts({ archive, base, Panel }) {
     .sort((a,b) => b.powerRating - a.powerRating || a.team.localeCompare(b.team)) : [];
   if (!streaks.length && !ratings.length) return null;
   return <div className="league-overview career-charts">
-    {!!streaks.length && <Panel title="Salmon Hall of Fame">
+    {!!streaks.length && <Panel title="Salmon Hall of Fame" id="salmon-hall">
       <RankingChart max={Math.max(1,...streaks.map(row => row.tournaments))} rows={streaks.map((row,index) => {
         const team = teams.find(team => team.manager === row.manager);
         const active = activeRecord(row);
@@ -69,7 +69,7 @@ export function CareerCharts({ archive, base, Panel }) {
           status:active ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak" };
       })} />
     </Panel>}
-    {!!ratings.length && <Panel title="Power rankings">
+    {!!ratings.length && <Panel title="Power rankings" id="power-rankings">
       <p className="ltg-muted">Last {power.lookbackMonths} months through {careerEventDate.format(new Date(power.asOf))}. The line at 100 marks league-average performance.</p>
       <RankingChart max={Math.max(110,...ratings.map(row => row.powerRating))} baseline={100}
         rows={ratings.map(row => ({key:row.record, name:row.team, path:careerTeamPath(base,row,row.record),
@@ -80,11 +80,19 @@ export function CareerCharts({ archive, base, Panel }) {
 
 export function CareerArchive({ archive, base, Panel }) {
   const [scope,setScope] = useState("all");
+  const [query,setQuery] = useState("");
   const [sort,setSort] = useState("tournamentWins");
   const rows = archive.teams.map((row,index) => ({ ...row, record:index+1 }))
-    .filter(row => scope === "all" || row.active)
+    .filter(row => (scope === "all" || row.active) &&
+      [row.team,row.manager].some(name => name?.toLowerCase().includes(query.trim().toLowerCase())))
     .sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1) || a.team.localeCompare(b.team));
   return <>
+    <nav className="rules-topics" aria-label="Lumber History contents">
+      <a href="#career-records">Career records</a>
+      {archive.results?.length > 0 && <a href="#archive-results">Results and awards</a>}
+      {archive.salmonHallOfFame.length > 0 && <a href="#salmon-hall">Salmon Hall of Fame</a>}
+      {archive.powerRanking && <a href="#power-rankings">Power rankings</a>}
+    </nav>
     <StatStrip label="Lumber History statistics" stats={[
       ["Teams on record",archive.teams.length],
       ["Active in snapshot",archive.teams.filter(row => row.active).length],
@@ -93,9 +101,10 @@ export function CareerArchive({ archive, base, Panel }) {
     ]} />
     <CareerCharts archive={archive} base={base} Panel={Panel} />
     {archive.results?.length > 0 && <ArchivedResults results={archive.results} teams={archive.teams} base={base} Panel={Panel} />}
-    <Panel title="Career records">
+    <Panel title="Career records" id="career-records">
       <p className="ltg-muted">Excel snapshot from {archive.snapshotDate}. Turkey means three wins in a row. Carp means a full season without a win.</p>
-      <div className="archive-controls">
+      <div className="archive-controls board-controls">
+        <label>Find a team<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
         <label>Teams <select aria-label="Filter career teams" value={scope} onChange={e => setScope(e.target.value)}>
           <option value="all">All teams</option><option value="active">Active teams</option>
         </select></label>
@@ -104,14 +113,17 @@ export function CareerArchive({ archive, base, Panel }) {
           <option value="lastTournamentWin">Longest drought</option>
         </select></label>
       </div>
-      <div className="archive-grid">{rows.map(row => <article key={row.team} className="archive-card">
-        <h3><Link to={careerTeamPath(base,row,row.record)}>{row.team}</Link></h3>
-        <p className="ltg-muted">{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</p>
-        <details className="golfer-history">
-          <summary>{amount(row.tournamentWins)} wins in {amount(row.tournaments)} starts <span>Career stats</span></summary>
-          <CareerStats career={row} />
+      {rows.length ? <ul className="career-list">{rows.map(row => <li key={row.record}>
+        <details>
+          <summary><span><strong>{row.team}</strong>
+            <small>{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</small>
+          </span><span><b>{amount(row.tournamentWins)}</b> wins</span></summary>
+          <div className="career-detail">
+            <CareerStats career={row} />
+            <Link to={careerTeamPath(base,row,row.record)}>Open team record</Link>
+          </div>
         </details>
-      </article>)}</div>
+      </li>)}</ul> : <p>No teams match your search.</p>}
     </Panel>
   </>;
 }
@@ -128,7 +140,7 @@ export function ArchivedResults({ results, teams, base, Panel }) {
   const latest = individual ? new Set(careerEvents.slice(0,3)) : null;
   const honors = season.filter(row => row.kind !== "event");
   const segments = [...new Set([1,2,3,...season.filter(row => row.kind === "event").map(row => row.segment)])];
-  return <Panel title={teams ? year + " season results" : "Archived wins and awards"}>
+  return <Panel title={teams ? year + " season results" : "Archived wins and awards"} id="archive-results">
     <p className="ltg-muted">Recorded Lumber Yard results from the workbook.</p>
     <div className="archive-controls">
       {years.length > 1 && <label>Season<select aria-label="Archived season" value={year} onChange={e => {
@@ -186,8 +198,14 @@ export function FinanceBoard({ finance, Panel }) {
   const total = priced.reduce((sum,row) => sum + row.valueCents,0);
   const valuedEvents = finance.events.filter(row => row.valueCents != null);
   return <>
-    <Panel title="Season buy-in"><p className="finance-buy-in">{dollars(finance.buyInCents)} <small>per manager</small></p></Panel>
-    {finance.draftValues.length > 0 && <Panel title="2027 draft tournament values">
+    <nav className="rules-topics" aria-label="Finance contents">
+      <a href="#season-buy-in">Buy-in</a>
+      {finance.events.length > 0 && <a href="#event-values">League values</a>}
+      {finance.draftValues.length > 0 && <a href="#draft-values">2027 draft</a>}
+      {finance.awards.length > 0 && <a href="#finance-awards">Past awards</a>}
+    </nav>
+    <Panel title="Season buy-in" id="season-buy-in"><p className="finance-buy-in">{dollars(finance.buyInCents)} <small>per manager</small></p></Panel>
+    {finance.draftValues.length > 0 && <Panel title="2027 draft tournament values" id="draft-values">
       <p className="ltg-muted">Proposed values based on 2026 payouts. This is an unpublished schedule.</p>
       <label className="league-season">Segment <select aria-label="Draft finance segment" value={segment} onChange={e => setSegment(e.target.value)}>
         <option value="">All segments</option>
@@ -196,11 +214,11 @@ export function FinanceBoard({ finance, Panel }) {
       <p><strong>{dollars(total)}</strong> proposed · {priced.length}/{draft.length} tournaments valued</p>
       <ValueList rows={draft} />
     </Panel>}
-    {finance.events.length > 0 && <Panel title="League tournament values">
+    {finance.events.length > 0 && <Panel title="League tournament values" id="event-values">
       <p><strong>{dollars(valuedEvents.reduce((sum,row) => sum + row.valueCents,0))}</strong> configured · {valuedEvents.length}/{finance.events.length} tournaments valued</p>
       <ValueList rows={finance.events} />
     </Panel>}
-    {finance.awards.length > 0 && <Panel title="2026 awards reference">
+    {finance.awards.length > 0 && <Panel title="2026 awards reference" id="finance-awards">
       <ul className="league-list money-list">{finance.awards.map(row =>
         <li key={row.name}><span>{row.name}</span><strong>{dollars(row.cents)}</strong></li>)}</ul>
     </Panel>}
@@ -236,7 +254,7 @@ function ValueForm({ label, initial, save }) {
 export function FinanceSettings({ finance, update, Panel }) {
   const draftValueOptions = finance.draftValues;
   return <>
-    <Panel title="Finance settings">
+    <Panel title="Finance settings" id="league-finance-settings">
       <ValueForm label="Buy-in per manager ($)" initial={finance.buyInCents} save={value =>
         update("", {buyInCents:value})} />
       <p className="ltg-muted">Published values lock at first tee. Clear an amount to leave it unset.</p>
