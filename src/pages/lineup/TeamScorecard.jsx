@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MyGolferEvents } from "./GolferEvents.jsx";
+import StartPlan from "./StartPlan.jsx";
 
 const slots = ["A","B","B","C"];
 const tiers = ["A","B","C"];
@@ -32,7 +33,7 @@ function CardStats({ stats }) {
   </div>;
 }
 
-export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, remainingEvents }) {
+export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, remainingEvents, saveStartPlan }) {
   const dialog = useRef(null);
   const profileHeading = useRef(null);
   const title = useRef(null);
@@ -115,6 +116,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
       <button type="button" onClick={() => setProfileId(null)}>Back to golfers</button>
       <h4 ref={profileHeading} tabIndex={-1}>{profile.name}</h4>
       {profile.detail && <p>{profile.detail}</p>}
+      {saveStartPlan && <StartPlan key={profile.id} golfer={profile} options={remainingEvents} save={saveStartPlan} />}
       {Boolean(profile.stats?.length) && <dl className="league-figures">
         {profile.stats.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>}
@@ -183,7 +185,10 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
               onClick={() => setProfileId(golfer.id)}>{golfer.name}</button>
             {golfer.onRoster && <small>On your roster</small>}
             {golfer.availability && <small>{golfer.availability}</small>}
-            {golfer.lastStart && <small className="last-start-label">Last start</small>}
+            {golfer.lastStart && <small className="last-start-label">Last start{
+              golfer.plan && !golfer.plannedHere ? ` · Planned for ${golfer.plan.name}` : ""}</small>}
+            {golfer.plan && (!golfer.lastStart || golfer.plannedHere) &&
+              <small>Penciled in · {golfer.plan.name}</small>}
             <span className="lineup-row-preview" aria-hidden="true">
               <strong>{golfer.name}</strong>
               {golfer.detail && <small>{golfer.detail}</small>}

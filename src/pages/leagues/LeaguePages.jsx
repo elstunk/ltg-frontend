@@ -5,7 +5,8 @@ import { GolferEvents } from "../lineup/GolferEvents.jsx";
 import { ArchiveImport, ArchivedResults, CareerArchive, CareerCharts, CareerStats, FinanceBoard, FinanceSettings, SalmonWatch } from "./LeagueArchive.jsx";
 import FridayCutCheck from "../lineup/FridayCutCheck.jsx";
 import MyTeeSheet from "../lineup/MyTeeSheet.jsx";
-import { BeatTheDrop, ScoreCorrections, TurningPoint } from "./WeekendUpdates.jsx";
+import { BeatTheDrop, BeatTheYard, ScoreCorrections, TurningPoint } from "./WeekendUpdates.jsx";
+import YardBingo from "./YardBingo.jsx";
 import SundayChase from "./SundayChase.jsx";
 import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
@@ -185,7 +186,7 @@ function StandingFigures({ league, board = 0 }) {
 }
 
 const tournamentViews = [
-  ["scores","Scores"], ["round","Round Room"], ["notebook","Notebook"]
+  ["scores","Scores"], ["round","Round Room"], ["bingo","Yard Bingo"], ["notebook","Notebook"]
 ];
 
 function TournamentStandings({ league, event, chooseEvent, logos, view, chooseView }) {
@@ -220,6 +221,7 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
     {!data ? <Loading result={result} /> : <>
       <div className="tournament-scores" hidden={active!=="scores"}>
         <BeatTheDrop league={league} event={event} data={data} />
+        <BeatTheYard data={data} />
         <ScoreCorrections data={data} />
         {data.final && <button className="ltg-compact score-correction-refresh" type="button"
           onClick={result.refresh}>Check for score corrections</button>}
@@ -233,6 +235,7 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
         {data.round>0 ? <RoundRoom visible={active==="round"} data={data} league={league} event={event} /> :
           <p>The Round Room opens after tee times are posted.</p>}
       </div>}
+      {active==="bingo" && <YardBingo data={data} />}
       {active==="notebook" && (data.revealed && teams.length ? <div className="tournament-notebook">
         <ChalkMatchup data={data} />
         <BenchReceipts rounds={data.bench} />

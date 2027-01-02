@@ -6,6 +6,7 @@ import { SlotPicker } from "./TeamScorecard.jsx";
 import LineupSheet from "./LineupSheet.jsx";
 import FridayCutCheck from "./FridayCutCheck.jsx";
 import MyTeeSheet from "./MyTeeSheet.jsx";
+import CutPlanPreview from "./CutPlanPreview.jsx";
 import PageHeader, { TournamentNav } from "../PageHeader.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
@@ -57,6 +58,7 @@ export default function LineupBuilder() {
 }
 
 function Roster({ id, data }) {
+  const eventId = Number(id);
   const [team, setTeam] = useState(data.team);
   const [scores,setScores] = useState(data.team?.golferScores ?? []);
   const key = draftKey(id) + (team ? "_" + team.teamId : "");
@@ -181,6 +183,8 @@ function Roster({ id, data }) {
         id, name:player.name, detail, availability, stats:statsFor(player), onRoster,
         canPick,
         lastStart:canPick && starterOpen && lastStart(id),
+        plan:team?.plans?.[id],
+        plannedHere:team?.plans?.[id]?.id === eventId,
         preservesStart:canPick && (!starterOpen || (!exhausted(id) && !lastStart(id))),
         canRemove:onRoster && canRemove(player),
         hasTeamHistory:Boolean(localStorage.getItem("ltg_session")),
@@ -203,6 +207,15 @@ function Roster({ id, data }) {
     const starts = !exhausted(pid) && count(players,starters) < limits[slot.tier] / 2;
     setDraft({...draft, roster:[...roster,pid], starters:starts ? [...starters,pid] : starters});
     setMessage("");
+  }
+  async function saveStartPlan(playerId,eventId) {
+    const response = await fetch(API_BASE + "/api/team/" + encodeURIComponent(id) + "/start-plan",{
+      method:"PUT", headers:{"Content-Type":"application/json", Authorization:"Bearer "+localStorage.getItem("ltg_session")},
+      body:JSON.stringify({playerId,eventId})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Couldn’t save your start plan. Try again.");
+    setTeam(saved => ({...saved,plans:{...saved.plans,[playerId]:result.plan}}));
   }
   function canStart(incoming, outgoing, players) {
     const id = incoming.player_id;
@@ -282,6 +295,7 @@ function Roster({ id, data }) {
         cutProtection:result.cutProtection,cutPriority:result.cutPriority,
         teeSheet:Object.hasOwn(result,"teeSheet") ? result.teeSheet : team.teeSheet,
         cutCheck:Object.hasOwn(result,"cutCheck") ? result.cutCheck : team.cutCheck,
+        planB:Object.hasOwn(result,"planB") ? result.planB : team.planB,
         otherStarts: result.otherStarts || team.otherStarts, thisEvent: result.thisEvent || team.thisEvent });
       setPicking(false);
       setMessage("Lineup saved.");
@@ -291,9 +305,11 @@ function Roster({ id, data }) {
   const usage = player => {
     if (!team?.season) return "";
     const id = player.player_id;
+    const planned = team.plans?.[id];
     return `${used(id)}/3 used or reserved · ${Math.max(0,3-used(id))} left` +
       (exhausted(id) ? " · Bench only" : team.thisEvent?.includes(id) ? " · This event included" :
-        lastStart(id) ? " · Starting uses your last start" : "");
+        lastStart(id) ? " · Starting uses your last start" : "") +
+      (planned ? ` · Penciled in for ${planned.name}` : "");
   };
   const sheet = {
     groups, limits, roster, starters, captain, captainEditable:editable && !frozen,
@@ -373,6 +389,7 @@ function Roster({ id, data }) {
       <button onClick={() => location.reload()}>Refresh lineup</button>
     </div>}
     {!finished && <MyTeeSheet sheet={golferStatus?.teeSheet} now={now} />}
+    {!finished && <CutPlanPreview preview={golferStatus?.planB} draftChanged={hasEdits} />}
     <FridayCutCheck report={report} now={now} savedStarters={golferStatus?.starters}
       draftStarters={fieldUpdate ? undefined : starters} canSwap={cutSwap}
       onSwap={(incomingId,outgoingId) => {
@@ -412,6 +429,7 @@ function Roster({ id, data }) {
     {picking && <SlotPicker initialSlot={{tier:firstTier}} roster={card}
       choices={slotChoices} pick={pickSlot} close={() => setPicking(false)}
       remainingEvents={team?.remainingEvents}
+      saveStartPlan={team?.season ? saveStartPlan : undefined}
       guided={{quota:limits, remove, busy, review:<>
         <p>Set your starters and choose a captain. The captain earns 1.25× points.</p>
         <LineupSheet {...sheet} />

@@ -4,6 +4,36 @@ import { formatStat } from "../StatStrip.jsx";
 
 const pts = value => `${formatStat(value)} ${Math.abs(value) === 1 ? "pt" : "pts"}`;
 const sum = values => values.reduce((total,value) => total+value,0);
+const medianFormat = new Intl.NumberFormat(undefined,{maximumFractionDigits:3});
+
+export function BeatTheYard({ data }) {
+  const own = data.teams.find(team => team.id===data.ownTeamId);
+  if (!own || data.teams.length<2) return null;
+  const rounds = (own.daily ?? []).slice(0,data.scoredRounds).flatMap((value,index) => {
+    const scores = data.teams.map(team => team.daily?.[index]).filter(Number.isFinite).sort((a,b) => a-b);
+    if (!Number.isFinite(value) || scores.length<2) return [];
+    const middle = Math.floor(scores.length/2);
+    const median = scores.length%2 ? scores[middle] : (scores[middle-1]+scores[middle])/2;
+    return [{number:index+1,value,median,outcome:value>median ? "Beat the Yard" :
+      value===median ? "Tied the Yard" : "Below the Yard"}];
+  });
+  if (!rounds.length) return null;
+  const last = rounds.at(-1);
+  let streak = 0;
+  for (let index=rounds.length-1; index>=0 && rounds[index].outcome==="Beat the Yard" &&
+      rounds[index].number===last.number-streak; index--) streak++;
+  const ahead = rounds.filter(round => round.outcome==="Beat the Yard").length;
+  return <details className="notebook-fold">
+    <summary>Beat the Yard <small>{ahead}/{rounds.length} above the league median</small></summary>
+    {streak > 1 && <p>You’ve beaten the Yard {streak} rounds in a row.</p>}
+    <ul className="league-list" aria-label="Points versus league median by round">
+      {rounds.map(round => <li key={round.number}>
+        <strong>Round {round.number} · {round.outcome}</strong>
+        <span>{pts(round.value)} you · {medianFormat.format(round.median)} pts median</span>
+      </li>)}
+    </ul>
+  </details>;
+}
 
 export function BeatTheDrop({ league, event, data }) {
   const row = league.boards[event.segment]?.find(entry => entry.manager === league.team_id);
