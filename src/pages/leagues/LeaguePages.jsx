@@ -448,7 +448,7 @@ function LeagueOverview({ league, params, setParams }) {
       </div>
     </section>}
     {live && <FridayCutCheck report={cutResult.data?.cutCheck} now={Date.now()}
-      lineupPath={`/lineup/${next.id}#friday-cut-check`} />}
+      lineupPath={`/lineup/${next.id}#friday-cut-check`} lineupState={lineupState} />}
     {!featured && league.has_practice && <section className="league-week" aria-label="Practice replay">
       <div className="league-week-title">
         <p>Warm-up round</p>

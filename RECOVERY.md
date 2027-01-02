@@ -131,11 +131,14 @@ to the absolute backend checkout path. Export all three. From the frontend run
     npm run preview -- --host 127.0.0.1 --port 4218 --strictPort --outDir dist/mobile
 
 In another terminal with those variables, run python tests/mobile_tournament.py.
-The 320px Chromium test uses a fake login link, synthetic fields, one manager and
-one published result. It checks picks through join and refresh, captain and lineup
-saves, withdrawal replacement, staggered locks, carryover, the fourth-event start
-restriction and the difference between segment and overall totals. The backend
-suite separately covers standings across multiple events. No live mail or feed is needed.
+Set PREVIEW_URL if using a different loopback port. The 320px Chromium test
+uses a fake sign-in sender, a second league member, synthetic fields and two
+final results. It checks draft preservation, joining, roster and captain saves,
+withdrawals, tee locks, round carryover and the fourth-event start restriction.
+It also checks that opponents are hidden before first tee, the private league
+shows the posted scores, Friday Cut Check links back to the league's event,
+and the Segment and Season tabs differ by the dropped score. The fixture rolls
+back its PostgreSQL transaction. It needs no live email or golf feed.
 
 ### Mobile lineup and standings
 
@@ -167,7 +170,7 @@ feature. The example names, totals, and labels are concept copy.
 
 The lineup's sign-in link carries the event ID. The backend adds a valid numeric
 ID to the email-link fragment and successful verification returns the browser to
-the lineup. Home sign-ins and older email links still open The Lumber Yard. A
+the lineup. Sign-ins without a destination now open the league. A
 stale session rejected by the team endpoint returns the lineup to the sign-in state.
 
 The disposable mobile test now starts at the tournament list with a stale session,

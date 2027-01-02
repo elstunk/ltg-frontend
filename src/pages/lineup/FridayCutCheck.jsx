@@ -9,7 +9,7 @@ function lockCountdown(locksAt, now) {
   return null;
 }
 
-export default function FridayCutCheck({ report, now, lineupPath, onSwap, canSwap, savedStarters, draftStarters }) {
+export default function FridayCutCheck({ report, now, lineupPath, lineupState, onSwap, canSwap, savedStarters, draftStarters }) {
   const heading = useId();
   if (!report) return null;
   const name = id => report.names[id] ?? id;
@@ -48,6 +48,6 @@ export default function FridayCutCheck({ report, now, lineupPath, onSwap, canSwa
         </li>;
       })}
     </ul> : <p>No golfers on your roster missed the cut.</p>}
-    {lineupPath && <Link className="league-compare-action" to={lineupPath}>Open your lineup</Link>}
+    {lineupPath && <Link className="league-compare-action" to={lineupPath} state={lineupState}>Open your lineup</Link>}
   </section>;
 }
