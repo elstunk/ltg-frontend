@@ -1,5 +1,6 @@
 """Exercise the league UI with disposable API fixtures."""
 import os
+import base64
 from urllib.parse import parse_qsl, urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -62,6 +63,10 @@ team = {"name": "The Rams", "own": True, "hasHistory": True,
                        "captainExtra": 8.5, "roundPoints": 17.5, "finishBonus": 25}],
 }]}
 errors = []
+messages = []
+news = {"articles":[{"headline":"Golf headline for the test","published":"2026-12-29T18:24:15Z",
+                     "url":"https://www.espn.com/golf/story/example"}]}
+logo_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAAj0lEQVR42u3QMQ0AAAgDsMnAASLw7wsHnFxNqqCpaQ5RIEiQIEGCBAkShCBBggQJEiRIEIIECRIkSJAgQQgSJEiQIEGCBAlCkCBBggQJEiQIQYIECRIkSJAgBAkSJEiQIEGCBCFIkCBBggQJEoQgQYIECRIkSBCCBAkSJEiQIEGCECRIkCBBggQJQpAgQX8WTEQpALdWPM0AAAAASUVORK5CYII=")
 shared_golfer = {"id": "sample-1", "name": "Shared Golfer", "tier": "A", "starter": True, "captain": False, "points": 17.5}
 comparisons = {league_url + "/tournaments/14/rosters": {
     "name": "Practice Open", "revealed": True, "round": 4, "scoredRounds": 4, "final": True, "ownTeamId": 23,
@@ -80,7 +85,8 @@ def respond(route):
         replies = {"/me": {"ok": True}, "/tournaments": [], "/leagues": {
             "leagues": [summary], "invitations": []}, league_url: league,
             league_url + "/settings": settings, team_url: team, league_url + "/history": {"archive": archive},
-            league_url + "/finance": finance}
+            league_url + "/finance": finance, "/golf/news": news,
+            league_url + "/messages": {"posts": messages, "before": None}}
         replies.update(comparisons)
         if path not in replies:
             errors.append(path)
@@ -101,6 +107,13 @@ def respond(route):
     elif (method, path) == ("PATCH", league_url + "/finance/draft/111"):
         assert body["valueCents"] == 11050
         finance["draftValues"][0]["valueCents"] = body["valueCents"]
+    elif (method, path) == ("POST", league_url + "/messages"):
+        assert len(body["key"]) == 36
+        messages.insert(0, {"id": 1,"body": body["body"],"createdAt":"2026-12-29T18:24:15Z",
+                            "teamId": 23,"teamName":"The Rams"})
+    elif (method, path) == ("PUT", team_url + "/logo"):
+        assert base64.b64decode(body["logo"]).startswith(b"\x89PNG\r\n\x1a\n")
+        team["logo"] = body["logo"]
     else:
         errors.append((method, path))
         return route.abort()
@@ -121,6 +134,8 @@ with sync_playwright() as pw:
 
     page.goto(base)
     expect(page.get_by_role("heading", name="League standings")).to_be_visible()
+    expect(page.get_by_role("link", name="Golf headline for the test")).to_be_visible()
+    expect(page.get_by_role("link", name="PGA TOUR on X")).to_have_attribute("href","https://x.com/PGATOUR")
     expect(page.get_by_text("Practice round opens Friday.")).to_be_visible()
     fits(page)
 
@@ -178,7 +193,20 @@ with sync_playwright() as pw:
 
     page.get_by_role("link", name="League home").click()
     expect(page.get_by_text("Welcome to the league.")).to_be_visible()
+    board = page.locator("#message-board")
+    board.get_by_label("Message to the league").fill("Good luck <team>!")
+    board.get_by_role("button", name="Post message").click()
+    expect(board.get_by_text("Good luck <team>!",exact=True)).to_be_visible()
+    expect(board.get_by_role("link",name="The Rams")).to_have_attribute("href",team_url)
+    page.reload()
+    expect(board.get_by_text("Good luck <team>!",exact=True)).to_be_visible()
     page.get_by_role("link", name="My team").click()
+    page.get_by_label("Team logo").set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":logo_bytes})
+    expect(page.get_by_role("img",name="Logo preview")).to_be_visible()
+    page.get_by_role("button",name="Save team logo").click()
+    expect(page.locator("h1 img.team-logo")).to_be_visible()
+    page.reload()
+    expect(page.locator("h1 img.team-logo")).to_be_visible()
     expect(page.get_by_label("Team tournament statistics")).to_contain_text("72.5")
     history = page.get_by_role("heading", name="Golfer history").locator("..")
     history.get_by_text("Tiger Woods", exact=True).click()

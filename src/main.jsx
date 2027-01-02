@@ -25,6 +25,7 @@ import { ArchivedLeagueTeam, LeagueCompare, LeagueCreator, LeagueFinance, League
   from "./pages/leagues/LeaguePages.jsx";
 import RulesPage from "./pages/RulesPage.jsx";
 import StatStrip from "./pages/StatStrip.jsx";
+import GolfNews from "./pages/GolfNews.jsx";
 
 /* ----------------------------------------------------
  * HomePage  (Featured card + tournament picker + grid)
@@ -130,6 +131,7 @@ function HomePage() {
       </header>
 
       {signedIn && <LeagueSpotlight />}
+      <GolfNews />
       <div className="league-lobby-heading"><h2>Tournament research</h2><Link to="/leagues/new">Create league</Link></div>
       {loading && <p role="status">Loading tournaments…</p>}
       {loadError && <div role="alert" style={styles.error}>{loadError} <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></div>}

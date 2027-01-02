@@ -7,6 +7,8 @@ import { GameRules } from "../RulesPage.jsx";
 import PracticeReplay from "./PracticeReplay.jsx";
 import RosterComparison from "./RosterComparison.jsx";
 import StatStrip, { average, maximum, sum } from "../StatStrip.jsx";
+import GolfNews from "../GolfNews.jsx";
+import { LeagueMessages, logoSource, TeamLogoEditor } from "./LeagueCommunity.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -55,11 +57,13 @@ function useLeagueData(path) {
     refresh: () => setAttempt(i => i + 1) };
 }
 
-function Frame({ title, children, navigation }) {
+function Frame({ title, children, navigation, logo }) {
   return <main className="ltg-page league-page">
     <header className="ltg-banner league-masthead">
       <Link to="/">The Lumber Yard</Link>
-      <h1>{title}</h1>
+      <h1 className={logo ? "league-logo-title" : undefined}>
+        {logo && <img className="team-logo" src={logoSource(logo)} alt="" />}{title}
+      </h1>
       <nav aria-label="League navigation"><Link to="/leagues">My leagues</Link>{navigation}</nav>
     </header>
     {children}
@@ -309,6 +313,7 @@ function LeagueOverview({ league, compact = false, params, setParams }) {
           <p>Build your lineup and play the 2026 Masters against 11 sample teams.</p>
           <Link className="practice-link" to={leaguePath(league.id) + "/practice"}>Play the practice tournament</Link>
         </Panel>}
+        {!compact && <GolfNews />}
       </div>
     </div>
   </>;
@@ -339,11 +344,14 @@ export function LeagueHome() {
   const base = leaguePath(leagueId);
   const result = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = result.data;
+  const messagesPath = base + "/messages";
+  const messages = useLeagueData(league ? messagesPath : null);
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
     {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
     <Link to={base + "/finance"}>Finance</Link>
     <Link to={base + "/rules"}>Rules</Link>
+    <a href="#message-board">Message board</a>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
     {!league ? <Loading result={result} /> : <>
@@ -352,6 +360,9 @@ export function LeagueHome() {
         {league.seasons.map(year => <option key={year}>{year}</option>)}
       </select></label>}
       <LeagueOverview key={league.season} league={league} params={params} setParams={setParams} />
+      <LeagueMessages key={league.id} result={messages} teamPath={id => teamPath(league.id,id)}
+        loadOlder={before => leagueApi(messagesPath + "?before=" + encodeURIComponent(before))}
+        publish={body => leagueApi(messagesPath,{method:"POST",body})} />
       <div className="league-overview league-secondary">
         <Panel title="League schedule">
           {league.events.length ? <ul className="league-list">{league.events.map(event => <li key={event.id}>
@@ -636,6 +647,10 @@ function TeamDetail({ team, base, path, refresh }) {
       <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
       <button disabled={action.busy}>Rename team</button>{action.notice}
     </form>}
+    {team.own && <TeamLogoEditor save={async logo => {
+      await leagueApi(path + "/logo",{method:"PUT",body:{logo}});
+      refresh();
+    }} />}
     {seasons.length > 1 && <label className="league-season">Season <select value={year} onChange={e => setYear(e.target.value)}>
       <option value="">All seasons</option>{seasons.map(season => <option key={season}>{season}</option>)}
     </select></label>}
@@ -674,7 +689,7 @@ export function LeagueTeam() {
   const path = teamPath(leagueId, teamId);
   const result = useLeagueData(path);
   const base = leaguePath(leagueId);
-  return <Frame title={result.data?.name || "Team"} navigation={result.data?.hasHistory ?
+  return <Frame title={result.data?.name || "Team"} logo={result.data?.logo} navigation={result.data?.hasHistory ?
     <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}>
     {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} base={base} path={path} refresh={result.refresh} />}
   </Frame>;

@@ -30,6 +30,7 @@ def respond(route):
         "me": {"ok": True},
         "leagues": {"leagues": [], "invitations": []},
         "tournaments": [],
+        "golf/news": {"articles": []},
         "tournament/7/research": field,
         "leaderboard/7": {"leaderboard": [{"entry_id": 3, "user": {"email": "private@example.invalid"}}]},
         "lineup/submit": {"ok": False},

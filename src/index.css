@@ -322,6 +322,19 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .board-entry[data-leader="true"] { border-inline-start: 4px solid var(--ltg-gold); }
 .season button[aria-pressed="true"] { background: var(--ltg-forest); }
 .tournament-directory-controls { margin-bottom: 10px; }
+.golf-headlines li { flex-wrap: wrap; align-items: baseline; }
+.golf-headlines a { font-weight: 700; }
+.golf-news-links { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: .86rem; }
+.golf-news-links a { display: inline-flex; align-items: center; min-height: 34px; color: var(--ltg-forest); }
+.community-form textarea { resize: vertical; }
+.league-messages { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 7px; }
+.league-messages li { border: 1px solid var(--line); border-radius: 7px; background: var(--ltg-paper); padding: 9px 11px; }
+.league-messages li div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.league-messages a { font-weight: 700; }
+.league-messages time { color: #435344; font-size: .78rem; }
+.league-messages p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.league-logo-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.team-logo { display: block; width: 58px; height: 58px; object-fit: contain; padding: 3px; background: var(--ltg-paper); border: 1px solid var(--line); border-radius: 8px; }
 .league-standings { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .league-standings :is(th,td) { text-align: right; padding: 9px 5px; border-bottom: 1px solid #d8ccb1; font-variant-numeric: tabular-nums; }
 .league-standings :is(th,td):not(:nth-child(2)) { white-space: nowrap; }

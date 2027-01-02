@@ -375,3 +375,12 @@ or reserved and ten stat columns, with a dedicated Select action. On
 phones, the name and action stay visible while the stats scroll. Hovering
 shows a quick preview. Clicking the name opens the complete golfer profile.
 On wider screens, a read-only lineup summary sits beside the picker.
+
+### Golf news and league community
+
+The home and league pages link to up to three cached ESPN golf headlines
+and the official PGA TOUR and LPGA accounts on X. The member-only message
+board shows team names and timestamps, accepts plain text, and loads older
+posts in pages. Managers can upload and preview a team logo, then save it
+from My Team. The app resizes photos to a 96-by-96 PNG and shows the saved
+logo in the team heading.
