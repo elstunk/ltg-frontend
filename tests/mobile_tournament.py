@@ -213,11 +213,16 @@ try:
         expect(comparison.get_by_text('total pts',exact=False)).to_have_count(2)
         slot = comparison.locator('tr[data-role=Starter] td').first
         slot.locator('summary').hover()
-        expect(slot.locator('.compare-points-hover')).to_be_visible()
-        expect(slot.locator('.compare-points-hover')).to_contain_text('Round 4')
+        flyout = slot.locator('.compare-points-hover')
+        expect(flyout).to_be_visible()
+        expect(flyout).to_contain_text('Strokes')
+        expect(flyout).to_contain_text('Starter')
         slot.locator('summary').click()
-        expect(slot.locator('.compare-points-details')).to_be_visible()
-        expect(slot.locator('.compare-points-details dd').nth(1)).to_have_text('—')
+        popup = slot.locator('.compare-points-details')
+        expect(popup.get_by_role('columnheader')).to_have_text(['Round','Lineup','Strokes','Pts'])
+        expect(popup.get_by_role('row').nth(2).get_by_role('cell')).to_have_text(['—','—','—'])
+        bounds = popup.bounding_box()
+        assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= 320
         page.get_by_label('Show',exact=True).select_option('different')
         expect(comparison.get_by_text('Shared pick',exact=False)).to_have_count(0)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -243,8 +248,14 @@ try:
             expect(page.locator('.practice-board > li')).to_have_count(12)
             if round == 2:
                 tier_a = comparison.get_by_role('rowgroup').filter(has_text='Tier A')
-                expect(tier_a.locator('tr[data-role=Starter] td').first).to_contain_text(selected['A'][1])
+                promoted = tier_a.locator('tr[data-role=Starter] td').first
+                expect(promoted).to_contain_text(selected['A'][1])
                 expect(tier_a.locator('tr[data-role=Bench] td').first).to_contain_text(selected['A'][0])
+                promoted.locator('summary').click()
+                round_rows = promoted.locator('.compare-points-details').get_by_role('row')
+                assert round_rows.nth(1).get_by_role('cell').all_text_contents()[0::2] == ['Bench','0']
+                assert int(round_rows.nth(1).get_by_role('cell').nth(1).inner_text()) > 0
+                expect(round_rows.nth(2).get_by_role('cell').first).to_have_text('Starter')
         expect(page.get_by_role('link',name='View the historical tournament result')).to_be_visible()
         expect(values.nth(3)).not_to_contain_text('—')
         expect(values.nth(4)).not_to_contain_text('—')

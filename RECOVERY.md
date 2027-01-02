@@ -325,7 +325,9 @@ individual rows. Unrevealed rounds and bonuses show a dash. Hover on a total
 to see the round score breakdown and the captain points already included.
 Opening a team row shows its eight golfers, with a row each for their round
 points, finish bonus and total. In Compare rosters, hover or tap a golfer’s
-points to see the same individual breakdown.
+points to see strokes, fantasy points and the golfer’s starter or bench
+assignment for each posted round. A bench round can show strokes with zero
+points. Missing strokes and rounds that are still pending show a dash.
 The starter editor and final lineup also show these six values for each
 golfer. Round cells reflect the golfer's saved starter role for that round.
 

@@ -416,21 +416,29 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .compare-table tbody th { border-bottom: 1px solid var(--line); color: var(--ltg-forest); }
 .compare-table td { background: var(--ltg-paper); border: 1px solid var(--line); }
 .compare-table tr[data-role="Starter"] td { background: #e9f0e4; box-shadow: inset 3px 0 #56805e; }
-.compare-golfer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 4px 0; }
+.compare-golfer { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 4px 0; }
 .compare-golfer small { display: block; color: #4b6257; }
-.compare-points { position: relative; margin-inline-start: auto; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.compare-points { margin-inline-start: auto; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .compare-points summary { list-style: none; cursor: pointer; padding: 4px 2px; text-decoration: underline dotted; white-space: nowrap; }
 .compare-points summary::-webkit-details-marker { display: none; }
 .compare-points-hover, .compare-points-details {
-  position: absolute; inset-inline-end: 0; top: 100%; z-index: 3; width: max-content; min-width: 116px;
-  margin: 0; padding: 8px 10px; background: var(--ltg-paper); border: 1px solid var(--line);
+  position: absolute; inset-inline-end: 0; top: 100%; z-index: 3; width: max-content;
+  margin: 0; padding: 8px 10px; background: var(--ltg-paper); border: 1px solid var(--line); text-decoration: none;
   border-radius: 6px; box-shadow: 0 3px 12px #17392626; white-space: nowrap;
 }
 .compare-points-hover { display: none; pointer-events: none; }
-.compare-points-hover > span, .compare-points-details > div { display: flex; justify-content: space-between; gap: 12px; }
-.compare-points-details dd { margin: 0; font-weight: 700; }
-.compare-table tbody:last-child .compare-points :is(dl,.compare-points-hover) { top: auto; bottom: 100%; }
-.compare-points :is(dl,.compare-points-hover) > :last-child { margin-top: 4px; border-top: 1px solid var(--line); }
+.compare-round-grid { display: table; border-collapse: collapse; }
+.compare-round-grid > span { display: table-row; }
+.compare-round-grid > span > * { display: table-cell; padding: 3px 5px; }
+.compare-round-grid > span > :nth-child(n+3) { text-align: right; }
+.compare-round-grid [role="columnheader"] { border-bottom: 1px solid var(--line); }
+.compare-round-grid [data-starter="true"] { font-weight: 700; color: var(--ltg-forest); }
+.compare-points-total { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; padding-inline: 5px; }
+.compare-points-total:last-child { border-top: 1px solid var(--line); }
+.compare-table tbody:last-child :is(.compare-points-details,.compare-points-hover) { top: auto; bottom: 100%; }
+@media (max-width: 480px) {
+  .compare-table td:first-child :is(.compare-points-details,.compare-points-hover) { inset-inline: 0 auto; }
+}
 @media (hover: hover) {
   .compare-points:not([open]) summary:hover .compare-points-hover { display: block; }
 }

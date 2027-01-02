@@ -5,19 +5,35 @@ const tiers = ["A","B","C"];
 const seats = { A:1, B:2, C:1 };
 const points = value => value == null ? "—" : number.format(value);
 
+function RoundBreakdown({ golfer }) {
+  return <>
+    <span className="compare-round-grid" role="table" aria-label={`Round scores for ${golfer.name}`}>
+      <span role="row">{["Round","Lineup","Strokes","Pts"].map(label =>
+        <strong role="columnheader" key={label}>{label}</strong>)}</span>
+      {[0,1,2,3].map(index => {
+        const round = golfer.rounds?.[index];
+        return <span role="row" key={index}>
+          <span role="rowheader">{index+1}</span>
+          <span role="cell" data-starter={round?.started}>{round ? (round.started ? "Starter" : "Bench") : "—"}</span>
+          <span role="cell">{points(round?.strokes)}</span>
+          <strong role="cell">{points(golfer.daily?.[index])}</strong>
+        </span>;
+      })}
+    </span>
+    <span className="compare-points-total"><span>Finish bonus</span><strong>{points(golfer.bonus)} pts</strong></span>
+    <span className="compare-points-total"><span>Total</span><strong>{points(golfer.points)} pts</strong></span>
+  </>;
+}
+
 function GolferPoints({ golfer }) {
-  const scores = [1,2,3,4].map(round => [`Round ${round}`,golfer.daily?.[round-1]]);
-  scores.push(["Finish bonus",golfer.bonus],["Total",golfer.points]);
   return <details className="compare-points">
     <summary aria-label={`${points(golfer.points)} points for ${golfer.name}. Show score breakdown`}>
       {points(golfer.points)} pts
       <span className="compare-points-hover" aria-hidden="true">
-        {scores.map(([label,value]) => <span key={label}><span>{label}</span><strong>{points(value)}</strong></span>)}
+        <RoundBreakdown golfer={golfer} />
       </span>
     </summary>
-    <dl className="compare-points-details">
-      {scores.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{points(value)}</dd></div>)}
-    </dl>
+    <div className="compare-points-details"><RoundBreakdown golfer={golfer} /></div>
   </details>;
 }
 
