@@ -102,6 +102,11 @@ with sync_playwright() as pw:
             expect(dialog.get_by_role("row").filter(has_text="Pick 4")).to_contain_text("Last start")
             expect(dialog.get_by_role("row").filter(has_text="Second")).not_to_contain_text("Last start")
             expect(dialog.get_by_text("Segment Finale", exact=True)).to_be_visible()
+            budget = dialog.get_by_label("Filter golfers")
+            budget.select_option("preserve")
+            expect(dialog.get_by_role("row").filter(has_text="Pick 4")).to_have_count(0)
+            expect(dialog.get_by_role("row").filter(has_text="Second")).to_be_visible()
+            budget.select_option("all")
         for name in names:
             dialog.get_by_role("button", name="Select " + name, exact=True).click()
     expect(dialog.get_by_role("heading", name="Review lineup")).to_be_focused()

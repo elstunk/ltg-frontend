@@ -4,7 +4,7 @@ import re
 import subprocess
 from playwright.sync_api import sync_playwright, expect
 
-base = 'http://127.0.0.1:4218'
+base = os.getenv('PREVIEW_URL', 'http://127.0.0.1:4218')
 api = 'http://127.0.0.1:3318'
 server = subprocess.Popen(['node', 'tests/mobile-fixture.mjs'], cwd=os.environ['LTG_BACKEND'],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -140,6 +140,7 @@ try:
                 expect(row('fixture6')).to_have_attribute('data-role','Bench')
                 button('Swap in fixture6').click()
                 expect(cut_check).to_contain_text('Swap in draft')
+                expect(cut_check.get_by_role('link',name='Go to lineup save')).to_have_attribute('href','#lineup-save')
                 expect(row('fixture6')).to_have_attribute('data-role','Starter')
                 expect(row('fixture3')).to_have_attribute('data-role','Bench')
                 expect(page.get_by_role('status').filter(has_text='Unsaved changes')).to_be_visible()

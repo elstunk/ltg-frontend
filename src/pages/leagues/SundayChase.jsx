@@ -13,6 +13,10 @@ export default function SundayChase({ data, teams, own, comparePath }) {
     ranked[position-1] ?? ranked[position+1];
   if (!rival) return null;
   const difference = own.total-rival.total;
+  const round = data.scoredRounds;
+  const ownRound = own.daily?.[round-1];
+  const rivalRound = rival.daily?.[round-1];
+  const swing = Number.isFinite(ownRound) && Number.isFinite(rivalRound) ? ownRound-rivalRound : null;
   const ownStarters = own.roster.filter(golfer => golfer.starter);
   const rivalStarters = rival.roster.filter(golfer => golfer.starter);
   const ownOnly = ownStarters.filter(golfer => !rivalStarters.some(other => other.id === golfer.id));
@@ -26,6 +30,11 @@ export default function SundayChase({ data, teams, own, comparePath }) {
     </div>
     <p><strong>{difference ? `${points.format(Math.abs(difference))} pts ${difference > 0 ? "ahead of" : "behind"} ${rival.name}` :
       `Tied on points with ${rival.name}`}</strong> through Round 3.</p>
+    {swing !== null && <p className="chase-round-swing" data-direction={Math.sign(swing)}>
+      <strong>Round {round} swing</strong>
+      <span>{swing === 0 ? "Even" : `${points.format(Math.abs(swing))} ${Math.abs(swing) === 1 ? "pt" : "pts"} ${swing > 0 ? "gained" : "lost"}`}</span>
+      <small>{points.format(ownRound)} you · {points.format(rivalRound)} {rival.name}</small>
+    </p>}
     <p>{ownStarters.length-ownOnly.length}/{ownStarters.length} shared Round 4 starters.</p>
     <dl>
       <div><dt>Only you start</dt><dd>{ownOnly.map(golfer => golfer.name).join(", ") || "None"}</dd></div>

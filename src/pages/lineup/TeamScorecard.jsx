@@ -49,8 +49,10 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
   const profile = golfers.find(golfer => golfer.id === profileId);
   const availableSorts = sortOptions.filter(([key]) => golfers.some(golfer => Number.isFinite(golfer[key])));
   const metric = availableSorts.find(([key]) => key === sort);
+  const showBudgetFilter = Boolean(guided && golfers.some(golfer => golfer.starts != null));
   const shown = golfers.filter(golfer =>
-    (filter === "all" || (filter === "roster" ? golfer.onRoster : !golfer.onRoster && (!guided || golfer.canPick))) &&
+    (filter === "all" || (filter === "preserve" ? golfer.preservesStart :
+      filter === "roster" ? golfer.onRoster : !golfer.onRoster && (!guided || golfer.canPick))) &&
     golfer.name.toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a,b) => {
     const byName = a.name.localeCompare(b.name);
@@ -146,6 +148,7 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
       <label>Filter golfers<select value={filter} onChange={event => setFilter(event.target.value)}>
         <option value="all">{guided ? "All in tier" : "All eligible"}</option><option value="roster">On my roster</option>
         <option value="field">{guided ? "Available to select" : "Not on my roster"}</option>
+        {showBudgetFilter && <option value="preserve">Save the last start</option>}
       </select></label>
       <label>Sort golfers<select value={sort} onChange={event => setSort(event.target.value)}>
         <option value="name">Name A–Z</option><option value="reverse">Name Z–A</option>
@@ -197,7 +200,8 @@ export function SlotPicker({ initialSlot, roster, choices, close, pick, guided, 
               disabled={guided && !golfer.canPick} onClick={() => choose(golfer.id)}>Select</button>}</td>
         </tr>)}</tbody>
       </table>
-    </div></> : <p>No eligible golfers match.</p>}
+    </div></> : <p>No eligible golfers match. {filter === "preserve" &&
+      <button type="button" className="ltg-compact" onClick={() => setFilter("all")}>Show all in tier</button>}</p>}
     </div>
     <aside className="lineup-picker-roster" aria-label="Current lineup">
       <h4>Your lineup <small>{roster.length}/8</small></h4>

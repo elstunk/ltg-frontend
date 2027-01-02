@@ -844,6 +844,12 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .cut-check-list > li:first-child { border: 0; }
 .cut-check-options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 5px; }
 .cut-check-options small { margin-top: 2px; }
+.cut-check-options .cut-lock-countdown { font-weight: 700; }
+.cut-check-options [data-lock-soon="true"] .cut-lock-countdown { color: #8b341e; }
+.chase-round-swing { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; }
+.chase-round-swing > span { font-weight: 700; }
+.chase-round-swing[data-direction="1"] > span { color: #265437; }
+.chase-round-swing[data-direction="-1"] > span { color: #8b341e; }
 .friday-cut-check { scroll-margin-top: 16px; }
 .salmon-watch {
   --salmon-watch-color: color-mix(in srgb, var(--drought-start, var(--ltg-paper)),

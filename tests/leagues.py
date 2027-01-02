@@ -1,6 +1,7 @@
 """Exercise the league UI with disposable API fixtures."""
 import os
 import base64
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -121,9 +122,13 @@ def respond(route):
             league_url + "/team-logos": {"ownTeamId": 23, "logos": {"23":team["logo"]} if team.get("logo") else {}}}
         replies.update(comparisons)
         replies["/team/14/cut-check"] = {"cutCheck": {"round": 3, "complete": False,
-            "names": {"missed": "Friday Golfer", "in": "Weekend Golfer"},
+            "names": {"missed": "Friday Golfer", "in": "Weekend Golfer",
+                      "cut": "Cut Starter", "bench": "Bench Choice"},
             "cuts": [{"id": "missed", "afterRound": 2, "starter": False, "options": [],
-                      "protection": {"round": 3, "outgoing": "missed", "incoming": "in"}}]}}
+                      "protection": {"round": 3, "outgoing": "missed", "incoming": "in"}},
+                     {"id": "cut", "afterRound": 2, "starter": True,
+                      "options": [{"id": "bench", "locksAt":
+                          (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()}]}]}}
         replies["/tournament/16/research"] = {"field_only":True,"meta":{"name":"Lumber Yard Invitational","status":"upcoming"},"player_form":[]}
         replies[yardage_path] = yardage
         replies[yardage_path.replace("/4/","/2/")] = {**yardage,"editable":False,"scored":True,
@@ -470,6 +475,7 @@ with sync_playwright() as pw:
     chase = page.get_by_role("region", name="Sunday Chase")
     expect(chase).to_contain_text("12 pts ahead of Fairway Crew")
     expect(chase).to_contain_text("1/1 shared Round 4 starters")
+    expect(chase.locator(".chase-round-swing")).to_contain_text("1 pt lost")
     page.locator(".tournament-checkin summary").first.click()
     page.get_by_label("Rival to follow").select_option("24")
     expect(page.get_by_role("region", name="Tournament check-in")).to_contain_text("12 pts ahead")
@@ -510,6 +516,7 @@ with sync_playwright() as pw:
     live = page.get_by_role("region", name="Tournament in progress")
     cut = page.get_by_role("region", name="Friday Cut Check")
     expect(cut).to_contain_text("Cut protection brought in Weekend Golfer for Round 3")
+    expect(cut.locator("[data-lock-soon=true]")).to_contain_text("10 min left")
     expect(cut.get_by_role("link", name="Open your lineup")).to_have_attribute("href", "/lineup/14#friday-cut-check")
     expect(live.get_by_role("link", name="Manage lineup")).to_have_attribute("href", "/lineup/14")
     live.get_by_role("link", name="Check scores").click()

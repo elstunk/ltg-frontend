@@ -180,6 +180,7 @@ function Roster({ id, data }) {
         id, name:player.name, detail, availability, stats:statsFor(player), onRoster,
         canPick,
         lastStart:canPick && starterOpen && lastStart(id),
+        preservesStart:canPick && (!starterOpen || (!exhausted(id) && !lastStart(id))),
         canRemove:onRoster && canRemove(player),
         hasTeamHistory:Boolean(localStorage.getItem("ltg_session")),
         starts:team?.season ? used(id) : null,
@@ -312,7 +313,7 @@ function Roster({ id, data }) {
     blocked ? "Lineup needs attention" : !team ? "Draft on this device" :
     hasEdits || !savedLineup ? "Unsaved changes" : "Lineup saved";
   const feedback = message === "Lineup saved." && hasEdits ? "" : message;
-  const actions = <div className="draft-action-bar lineup-save-card" id={picking ? undefined : "lineup-save"}
+  const actions = <div className="draft-action-bar lineup-save-card" id={picking ? undefined : "lineup-save"} tabIndex={-1}
     data-pending={hasEdits || needsRefresh}>
     <div className="lineup-save-meta">
       <strong role="status">
