@@ -79,6 +79,13 @@ function PracticeStandings({ game, golfers, compare }) {
             </summary>
             <StandingsRoster team={team} golfers={golfers} />
           </details>
+          <ul className="practice-starters-preview" aria-label={`${team.name} starters`}>
+            {tiers.flatMap(tier => team.roster.filter(pick => pick.starter && golfers[pick.id].tier === tier))
+              .map(pick => <li key={pick.id} data-captain={pick.captain}>
+                <abbr title={`Tier ${golfers[pick.id].tier}`}>{golfers[pick.id].tier}</abbr>
+                <span>{golfers[pick.id].name}{pick.captain && <small>Captain</small>}</span>
+              </li>)}
+          </ul>
           {team.id !== 0 && <button type="button" className="practice-compare-button" onClick={() => compare(team.id)}
             aria-label={"Compare with " + team.name}>Compare</button>}
         </li>;
@@ -90,7 +97,14 @@ function PracticeStandings({ game, golfers, compare }) {
 
 function RosterScoring({ game, roster, golfers, starters, renderControls, dragHandle, dropTarget }) {
   const scored = ownScores(game);
+  const team = game.leaderboard.find(row => row.id === 0);
   return <>
+    {team && <dl className="practice-round-totals" aria-label="Your team’s round points">
+      {scoreColumns(team.daily,game.finished ? team.bonus : null,team.total).map((value,index) =>
+        <div key={scoreLabels[index]} data-total={index === scoreLabels.length-1}>
+          <dt>{scoreLabels[index]}</dt><dd>{scoreValue(value)}</dd>
+        </div>)}
+    </dl>}
     <div className="practice-roster-score-grid practice-score-header" aria-hidden="true">
       <span>Golfer</span>{scoreLabels.map(label => <span key={label}>{label}</span>)}<span>Lineup</span>
     </div>
@@ -171,7 +185,7 @@ function RoundLineup({ game, golfers, play, busy, error }) {
     <section className="league-panel practice-roster-panel">
       <h2>Your golfer scores</h2>
       <div className="league-panel-body">
-        <p>Round {round} lineup. Start a bench golfer to swap them with a starter in the same tier.</p>
+        <p className="practice-round-note"><strong>Round {round} lineup.</strong> Start a bench golfer to swap them with a starter in the same tier.</p>
         <p className="practice-drag-hint ltg-muted">You can also drag a bench golfer’s name onto a starter.</p>
         <RosterScoring game={game} roster={game.roster} golfers={golfers} starters={starters}
           dragHandle={dragHandle} dropTarget={dropTarget}

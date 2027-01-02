@@ -1,18 +1,18 @@
-import React, { useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:2 });
 const tiers = ["A","B","C"];
 const seats = { A:1, B:2, C:1 };
 const points = value => value == null ? "—" : number.format(value);
 
-function RoundBreakdown({ golfer }) {
+function RoundBreakdown({ golfer, selected }) {
   return <>
     <span className="compare-round-grid" role="table" aria-label={`Round scores for ${golfer.name}`}>
       <span role="row">{["Round","Lineup","Strokes","Pts"].map(label =>
         <strong role="columnheader" key={label}>{label}</strong>)}</span>
       {[0,1,2,3].map(index => {
         const round = golfer.rounds?.[index];
-        return <span role="row" key={index}>
+        return <span role="row" data-active-round={index === selected} key={index}>
           <span role="rowheader">{index+1}</span>
           <span role="cell" data-starter={round?.started}>{round ? (round.started ? "Starter" : "Bench") : "—"}</span>
           <span role="cell">{points(round?.strokes)}</span>
@@ -20,21 +20,48 @@ function RoundBreakdown({ golfer }) {
         </span>;
       })}
     </span>
-    <span className="compare-points-total"><span>Finish bonus</span><strong>{points(golfer.bonus)} pts</strong></span>
+    <span className="compare-points-total"><span>Finish bonus</span><strong>{golfer.bonus == null ? "—" : `${points(golfer.bonus)} pts`}</strong></span>
     <span className="compare-points-total"><span>Total</span><strong>{points(golfer.points)} pts</strong></span>
   </>;
 }
 
 export function GolferPoints({ golfer, showUnit = true }) {
-  return <details className="compare-points">
-    <summary aria-label={`${points(golfer.points)} points for ${golfer.name}. Show score breakdown`}>
+  const dialog = useRef(null);
+  const title = useId();
+  const [selected,setSelected] = useState(0);
+  const round = golfer.rounds?.[selected];
+  return <div className="compare-points">
+    <button type="button" className="golfer-points-trigger" aria-haspopup="dialog"
+      aria-label={`${points(golfer.points)} points for ${golfer.name}. Show score breakdown`}
+      onClick={() => {
+        setSelected(Math.max(0,(golfer.daily?.length ?? 0)-1));
+        dialog.current.showModal();
+      }}>
       {points(golfer.points)}{showUnit && " pts"}
-      <span className="compare-points-hover" aria-hidden="true">
-        <RoundBreakdown golfer={golfer} />
-      </span>
-    </summary>
-    <div className="compare-points-details"><RoundBreakdown golfer={golfer} /></div>
-  </details>;
+    </button>
+    <span className="compare-points-hover" aria-hidden="true">
+      <RoundBreakdown golfer={golfer} />
+    </span>
+    <dialog ref={dialog} className="golfer-scorecard" aria-labelledby={title}>
+      <header>
+        <div><h3 id={title}>{golfer.name}</h3><p>Golfer scorecard</p></div>
+        <button type="button" onClick={() => dialog.current.close()}>Close</button>
+      </header>
+      <div className="golfer-scorecard-body">
+        <div className="golfer-round-select" role="group" aria-label="Select a round">
+          {[0,1,2,3].map(index => <button type="button" key={index}
+            aria-label={`Round ${index+1}`} aria-pressed={index === selected}
+            onClick={() => setSelected(index)}>R{index+1}</button>)}
+        </div>
+        <dl className="golfer-scorecard-figures">
+          <div><dt>Strokes</dt><dd>{points(round?.strokes)}</dd></div>
+          <div><dt>Round points</dt><dd>{points(golfer.daily?.[selected])}</dd></div>
+          <div><dt>Lineup</dt><dd>{round ? (round.started ? "Starter" : "Bench") : "—"}</dd></div>
+        </dl>
+        <div className="compare-points-details"><RoundBreakdown golfer={golfer} selected={selected} /></div>
+      </div>
+    </dialog>
+  </div>;
 }
 
 function GolferSlot({ golfer, role, shared }) {
@@ -79,8 +106,11 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
         </select></label>
       </div>
       <table className="compare-table">
-        <thead><tr>{[left,right].map(team => <th key={team.id} scope="col">
-          {team.name}{team.total != null && <small>{points(team.total)} total pts</small>}
+        <thead><tr>{[left,right].map(team => <th key={team.id} scope="col" data-own={team.id === ownTeamId}>
+          {team.name}{team.total != null && <small><strong>{points(team.total)}</strong> total pts</small>}
+          {team.daily?.length > 0 && <span className="compare-team-rounds">
+            {[0,1,2,3].map(index => <span key={index}>R{index+1}<b>{points(team.daily[index])}</b></span>)}
+          </span>}
         </th>)}</tr></thead>
         {tiers.map(tier => <tbody key={tier}>
           <tr><th scope="rowgroup" colSpan={2}>Tier {tier}</th></tr>

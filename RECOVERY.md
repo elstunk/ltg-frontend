@@ -328,6 +328,11 @@ points, finish bonus and total. In Compare rosters, hover or tap a golfer’s
 points to see strokes, fantasy points and the golfer’s starter or bench
 assignment for each posted round. A bench round can show strokes with zero
 points. Missing strokes and rounds that are still pending show a dash.
+The uploaded PGA Fantasy screenshots informed the starter previews in practice
+standings, larger matchup totals, and round selection in the golfer scorecard
+dialog. The dialog reads the published round totals from LTG. The design uses
+Lumber Yard colors and tier markers and does not depend on third-party photos
+or hole-by-hole fantasy scoring.
 After round one, the roster scorecard doubles as the next-round starter editor.
 Starting an eligible bench golfer swaps them into the same tier, and Tier B
 lets the manager choose which starter to replace. Play round saves the lineup.

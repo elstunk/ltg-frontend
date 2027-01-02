@@ -370,8 +370,14 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 }
 .practice-tier-roster .league-list > li[data-drop-target="true"] { outline: 2px solid #977118; outline-offset: -2px; }
 .practice-roster-panel .practice-score-value[data-total="true"] { position: static; }
-.practice-roster-panel :is(.compare-points-hover,.compare-points-details) { text-align: left; }
-.practice-roster-panel .practice-tier-roster:last-child :is(.compare-points-hover,.compare-points-details) { top: auto; bottom: 100%; }
+.practice-roster-panel .compare-points-hover { text-align: left; }
+.practice-roster-panel .practice-tier-roster:last-child .compare-points-hover { top: auto; bottom: 100%; }
+.practice-round-note { background: #e9f0e4; border-inline-start: 3px solid #56805e; padding: 9px 12px; }
+.practice-round-totals { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)) minmax(0,1.15fr); gap: 4px; margin: 0 0 12px; }
+.practice-round-totals div { min-width: 0; padding: 5px 1px; border: 1px solid var(--line); border-radius: 5px; background: var(--ltg-paper); text-align: center; }
+.practice-round-totals dt { font-size: .7rem; }
+.practice-round-totals dd { margin: 0; font-size: clamp(.82rem, 3.8vw, 1.3rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+.practice-round-totals [data-total="true"] { color: var(--ltg-paper); border-color: var(--ltg-forest); background: var(--ltg-forest); }
 @media (max-width: 700px) {
   .practice-roster-score-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .practice-roster-score-grid.practice-score-header { display: none; }
@@ -413,7 +419,24 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 }
 .practice-board summary small { display: block; }
 .practice-board details p { margin: 6px 0; }
-.practice-compare-button { margin-top: 4px; }
+.practice-compare-button { margin-top: 6px; }
+.practice-starters-preview {
+  list-style: none; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px;
+  margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line);
+}
+.practice-starters-preview li {
+  display: flex; align-items: center; gap: 5px; min-width: 0; padding: 5px;
+  background: var(--ltg-cream); border-radius: 5px; overflow-wrap: anywhere; font-size: .8rem;
+}
+.practice-starters-preview abbr {
+  text-decoration: none; display: inline-grid; place-items: center; flex: 0 0 1.5rem; width: 1.5rem;
+  height: 1.5rem; border-radius: 50%; color: var(--ltg-forest); background: #e1ebdc; font-weight: 800;
+}
+.practice-starters-preview li[data-captain="true"] abbr { background: #f2db9e; }
+.practice-starters-preview small { display: block; }
+@media (max-width: 500px) {
+  .practice-starters-preview li { display: grid; justify-items: start; align-content: start; }
+}
 .compare-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 12px; }
 .compare-controls label { display: grid; min-width: 0; gap: 4px; }
 .compare-controls select, .compare-summary select { min-height: 44px; padding: 6px; }
@@ -423,16 +446,25 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .compare-table { width: 100%; table-layout: fixed; border-collapse: collapse; overflow-wrap: anywhere; }
 .compare-table thead { background: var(--ltg-forest); color: var(--ltg-paper); }
 .compare-table :is(th,td) { padding: 8px 6px; text-align: left; vertical-align: top; }
-.compare-table th small { display: block; margin-top: 3px; }
+.compare-table thead th { padding: 12px 8px; border-top: 3px solid #71927a; }
+.compare-table thead th[data-own="true"] { border-top-color: var(--ltg-gold); background: #244834; }
+.compare-table thead th + th { border-inline-start: 1px solid #769181; }
+.compare-table th small { display: block; margin-top: 3px; color: #f5ecd4; font-weight: 500; }
+.compare-table th small strong { font-size: clamp(1.35rem, 4vw, 2.2rem); font-variant-numeric: tabular-nums; }
+.compare-team-rounds { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-top: 5px; font-size: .72rem; }
+.compare-team-rounds > span { border-top: 1px solid #64806d; padding-top: 4px; }
+.compare-team-rounds b { display: block; font-variant-numeric: tabular-nums; }
 .compare-table tbody th { border-bottom: 1px solid var(--line); color: var(--ltg-forest); }
 .compare-table td { background: var(--ltg-paper); border: 1px solid var(--line); }
 .compare-table tr[data-role="Starter"] td { background: #e9f0e4; box-shadow: inset 3px 0 #56805e; }
 .compare-golfer { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 4px 0; }
 .compare-golfer small { display: block; color: #4b6257; }
 .compare-points { margin-inline-start: auto; font-size: .82rem; font-variant-numeric: tabular-nums; }
-.compare-points summary { list-style: none; cursor: pointer; padding: 4px 2px; text-decoration: underline dotted; white-space: nowrap; }
-.compare-points summary::-webkit-details-marker { display: none; }
-.compare-points-hover, .compare-points-details {
+.compare-points .golfer-points-trigger {
+  padding: 3px 6px; min-height: 30px; color: var(--ltg-forest); background: var(--ltg-paper);
+  border: 1px solid var(--line); border-radius: 5px; font: inherit; font-weight: 700; white-space: nowrap;
+}
+.compare-points-hover {
   position: absolute; inset-inline-end: 0; top: 100%; z-index: 3; width: max-content;
   margin: 0; padding: 8px 10px; background: var(--ltg-paper); border: 1px solid var(--line); text-decoration: none;
   border-radius: 6px; box-shadow: 0 3px 12px #17392626; white-space: nowrap;
@@ -446,16 +478,38 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .compare-round-grid [data-starter="true"] { font-weight: 700; color: var(--ltg-forest); }
 .compare-points-total { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; padding-inline: 5px; }
 .compare-points-total:last-child { border-top: 1px solid var(--line); }
-.compare-table tbody:last-child :is(.compare-points-details,.compare-points-hover) { top: auto; bottom: 100%; }
+.compare-table tbody:last-child .compare-points-hover { top: auto; bottom: 100%; }
 @media (max-width: 480px) {
-  .compare-table td:first-child :is(.compare-points-details,.compare-points-hover) { inset-inline: 0 auto; }
+  .compare-table td:first-child .compare-points-hover { inset-inline: 0 auto; }
 }
 @media (hover: hover) {
-  .compare-points:not([open]) summary:hover .compare-points-hover { display: block; }
+  .compare-points:not(:has(dialog[open])) .golfer-points-trigger:hover + .compare-points-hover { display: block; }
 }
 @media (pointer: coarse) {
-  .compare-points summary { display: grid; align-items: center; min-height: 44px; }
+  .compare-points .golfer-points-trigger { min-height: 44px; }
 }
+.golfer-scorecard {
+  box-sizing: border-box; width: min(480px,calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0;
+  border: 1px solid var(--line); border-radius: 12px; overflow-y: auto;
+  color: var(--ltg-forest); background: var(--ltg-paper); text-align: left; font-weight: 400;
+}
+.golfer-scorecard::backdrop { background: #102b22a6; }
+.golfer-scorecard header {
+  display: flex; gap: 10px; justify-content: space-between; align-items: start; padding: 14px;
+  background: var(--ltg-forest); color: var(--ltg-paper); border-bottom: 3px solid var(--ltg-gold);
+}
+.golfer-scorecard header h3 { font: 700 1.4rem Georgia,serif; margin: 0; }
+.golfer-scorecard header p { margin: 4px 0 0; }
+.golfer-scorecard-body { padding: 12px; }
+.golfer-round-select, .golfer-scorecard-figures { display: grid; gap: 6px; }
+.golfer-round-select { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.golfer-round-select button[aria-pressed="true"] { color: var(--ltg-paper); background: var(--ltg-forest); }
+.golfer-scorecard-figures { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 10px 0; }
+.golfer-scorecard-figures > div { padding: 7px 5px; background: var(--ltg-cream); border-radius: 5px; text-align: center; }
+.golfer-scorecard-figures dd { margin: 3px 0 0; font-size: 1rem; font-weight: 800; }
+.golfer-scorecard .compare-round-grid { width: 100%; }
+.golfer-scorecard .compare-round-grid > span > * { padding-block: 6px; }
+.golfer-scorecard [data-active-round="true"] { background: #e9f0e4; }
 .practice-tier-roster .league-list > li[data-role="Starter"] { background: #e9f0e4; border-radius: 5px; box-shadow: inset 3px 0 #56805e; }
 .practice-tier-roster .league-list > li { padding-inline: 7px; }
 .ltg-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
