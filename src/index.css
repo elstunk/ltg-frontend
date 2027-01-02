@@ -62,7 +62,16 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .login label { font-weight: 600; }
 .login input, .ltg-page .login button { display: block; width: 100%; min-height: 44px; margin: 6px 0 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
 .ltg-page .login button { background: var(--ltg-forest); color: white; font-weight: 700; }
+.ltg-page .login button:disabled { background: #e3dfd0; color: #514e44; cursor: default; }
+.login h2 { margin: 0 0 10px; }
+.login-resume { margin-bottom: 16px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.login-resume p { margin-bottom: 6px; }
+.login-receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ltg-page .login-receipt-actions button { flex: 1 1 130px; margin: 0; }
+.ltg-page .login .login-edit-email { background: var(--ltg-paper); color: var(--ltg-forest); }
+.login .page-alert { margin-top: 12px; }
 .login [role=alert], .login [role=status] { margin-bottom: 0; }
+.login h2 + [role=status] { margin-bottom: 10px; }
 
 .season { max-width: 760px; padding: 14px; margin: auto; font-family: system-ui, sans-serif; }
 .season nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

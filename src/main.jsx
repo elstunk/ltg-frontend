@@ -20,7 +20,7 @@ import LineupBuilder from "./pages/lineup/LineupBuilder.jsx";
 import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
 import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
-import { safeSignInDestination } from "./lib/sign-in.js";
+import { signInDestination } from "./lib/sign-in.js";
 
 import { ArchivedLeagueTeam, LeagueCompare, LeagueFinance, LeagueHistory, LeagueHome, LeaguePractice, LeagueRules, LeagueSettings, LeagueTeam, LeaguesPage }
   from "./pages/leagues/LeaguePages.jsx";
@@ -207,14 +207,11 @@ function Verify() {
   const nav = useNavigate();
   const [status, setStatus] = React.useState("loading");
   const pending = React.useRef(null);
-  const destination = React.useRef("/");
+  const destination = React.useRef("/leagues");
   React.useEffect(() => {
     if (!pending.current) {
       const fragment = new URLSearchParams(location.hash.slice(1));
-      const event = fragment.get("event");
-      if (event && /^[1-9][0-9]{0,9}$/.test(event) && Number(event) <= 2147483647)
-        destination.current = `/lineup/${event}`;
-      destination.current = safeSignInDestination(fragment.get("next")) ?? destination.current;
+      destination.current = signInDestination(fragment);
       const token = fragment.get("token")
         || new URLSearchParams(location.search).get("token");
       history.replaceState(history.state, "", location.pathname);
@@ -247,7 +244,7 @@ function Verify() {
       <PageHeader title={title} />
       <div className="login">
         <p role={status === "loading" ? "status" : "alert"}>{description}</p>
-        {status !== "loading" && <Link to={destination.current === "/" ? "/auth/login" :
+        {status !== "loading" && <Link to={destination.current === "/leagues" ? "/auth/login" :
           "/auth/login?" + new URLSearchParams({next:destination.current})}>Request a new link</Link>}
       </div>
     </main>
