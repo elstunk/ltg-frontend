@@ -304,4 +304,6 @@ The picker details view keeps the search, sort and filters intact when
 returning to the field. It loads finalized team history for signed-in
 managers or shows the rounds already revealed in a replay. The profile
 uses the Lumber Yard scorecard style with layout ideas from the screenshots
-of Splash Sports provided by the owner.
+of Splash Sports provided by the owner. The DraftKings mobile screenshot
+informed the at-a-glance stat line beside each golfer's name. Show earned
+replay points or an available roster stat in that spot.

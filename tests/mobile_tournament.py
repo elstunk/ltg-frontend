@@ -191,6 +191,7 @@ try:
             expect(page.locator('.practice-board > li')).to_have_count(12)
         expect(page.get_by_role('link',name='View the historical tournament result')).to_be_visible()
         card = scorecard.locator('li').filter(has=page.get_by_text(selected['A'][0],exact=True))
+        expect(card.locator('.scorecard-primary-stat')).to_be_visible()
         card.hover()
         expect(card.get_by_text('Points earned',exact=True)).to_be_visible()
         card.get_by_role('button',name='Stats').click()

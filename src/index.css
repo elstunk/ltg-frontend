@@ -148,6 +148,7 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .team-scorecard-grid a { color: var(--ltg-forest); font-weight: 700; }
 .team-scorecard-tier { color: #47594c; font-size: .8rem; font-weight: 700; }
 .team-scorecard-grid small { font-size: .78rem; }
+.scorecard-primary-stat { color: #47594c; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .team-scorecard-pick { width: 100%; font-weight: 650; padding: 6px !important; font-size: .88rem; }
 .team-scorecard-captain { width: fit-content; border-radius: 5px; padding: 1px 6px; }
 .team-scorecard-captain[aria-pressed="true"], small.team-scorecard-captain { background: #f7e9bd; border-color: #a08546; }

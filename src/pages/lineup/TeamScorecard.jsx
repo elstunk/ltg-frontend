@@ -9,6 +9,15 @@ const sortOptions = [
   ["points","Most points earned",-1]
 ];
 
+function CardSummary({ stats }) {
+  const primary = stats?.[0];
+  if (!primary) return null;
+  const [label,value] = primary;
+  const summary = label === "Points earned" ? `${value} pts` :
+    label === "Segment uses left" ? `${value} segment uses left` : `${label} ${value}`;
+  return <small className="scorecard-primary-stat">{summary}</small>;
+}
+
 function CardStats({ stats }) {
   const [open,setOpen] = useState(false);
   if (!stats?.length) return null;
@@ -95,6 +104,7 @@ function SlotPicker({ slot, golfers, close, pick }) {
       <li key={golfer.id}><button type="button" onClick={() => choose(golfer.id)}>
         <strong>{golfer.name}</strong>
         {golfer.detail && <small>{golfer.detail}</small>}
+        <CardSummary stats={golfer.stats} />
       </button>
         <button type="button" className="lineup-picker-details" aria-label={`Details for ${golfer.name}`}
           onClick={() => setProfileId(golfer.id)}>Details</button>
@@ -135,6 +145,7 @@ export default function TeamScorecard({ roster, heading, note, choices, pick, se
                   onClick={() => setCaptain(golfer.id)}>Captain</button> :
                   golfer.captain && <small className="team-scorecard-captain">Captain</small>}
                 {golfer.status && <small>{golfer.status}</small>}
+                <CardSummary stats={golfer.stats} />
                 <CardStats stats={golfer.stats} />
               </> : canPick ? <button type="button" className="team-scorecard-pick"
                 aria-label={`Choose Tier ${tier} ${starting ? "starter" : "bench golfer"}`}
