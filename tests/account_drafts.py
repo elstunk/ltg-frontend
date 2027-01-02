@@ -64,6 +64,12 @@ with sync_playwright() as pw:
     expect(page.get_by_role("heading", name="Rosters and tiers")).to_be_visible()
     page.go_back()
     expect(first).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Choose Tier A starter", exact=True).click()
+    picker = page.get_by_role("dialog", name="Tier A starter")
+    picker.get_by_label("Search golfers").fill("First")
+    expect(picker.get_by_role("button", name="First On your bench", exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(picker).to_have_count(0)
     submit = page.get_by_text("Submit Lineup")
     expect(submit).to_be_disabled()
     assert page.evaluate("k => JSON.parse(localStorage.getItem(k)).roster", key) == [0]

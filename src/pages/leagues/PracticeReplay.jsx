@@ -6,6 +6,14 @@ const tiers = ["A", "B", "C"];
 const quota = { A:2, B:4, C:2 };
 const points = value => new Intl.NumberFormat(undefined, {maximumFractionDigits:2}).format(value);
 
+function replayCards(game, golfers, roster, starters, captain) {
+  return roster.map(id => ({
+    ...golfers[id], starting:starters.includes(id), captain:captain === id,
+    status:golfers[id].unavailable ? "Unavailable" : "",
+    stats:game.golferPoints?.[id] == null ? [] : [["Points earned",points(game.golferPoints[id])]]
+  }));
+}
+
 function PracticeStandings({ game, golfers }) {
   const own = game.leaderboard.find(team => team.id === 0);
   return <section className="league-panel practice-standings">
@@ -50,17 +58,35 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
       setRoster([...roster,id]);
     }
   }
+  function slotChoices({ tier, starting }) {
+    if (busy || (starting && count(starters,tier) >= quota[tier] / 2)) return [];
+    const room = !game.played && count(roster,tier) < quota[tier];
+    return game.golfers.filter(golfer => {
+      if (golfer.tier !== tier || golfer.unavailable) return false;
+      if (roster.includes(golfer.id)) return starting && !starters.includes(golfer.id);
+      return room;
+    }).map(golfer => ({
+      ...golfer, onRoster:roster.includes(golfer.id), detail:roster.includes(golfer.id) ? "On your bench" : "",
+      points:game.golferPoints?.[golfer.id],
+      stats:game.golferPoints?.[golfer.id] == null ? [] : [["Points earned",points(game.golferPoints[golfer.id])]],
+      rounds:game.golferRounds?.[golfer.id] ?? []
+    }));
+  }
+  function pickSlot(id, slot) {
+    if (!slotChoices(slot).some(golfer => golfer.id === id)) return;
+    if (!roster.includes(id)) setRoster([...roster,id]);
+    if (slot.starting) setStarters([...starters,id]);
+  }
 
   return <form onSubmit={e => {
     e.preventDefault();
     play({ roster, starters, captain, round:game.played+1, version:game.version });
   }}>
-    <TeamScorecard roster={roster.map(id => ({
-      ...golfers[id], starting:starters.includes(id), captain:captain === id,
-      status:golfers[id].unavailable ? "Unavailable" : ""
-    }))} heading={`Round ${game.played+1} · ${roster.length}/8 roster · ${starters.length}/4 starting`}
+    <TeamScorecard roster={replayCards(game,golfers,roster,starters,captain)}
+      heading={`Round ${game.played+1} · ${roster.length}/8 roster · ${starters.length}/4 starting`}
     note={game.played ? "Roster and captain locked. Set your starters before revealing the round." :
-      "Pick eight golfers, four starters and one captain to begin."} />
+      "Pick eight golfers, four starters and one captain to begin."}
+    choices={slotChoices} pick={pickSlot} setCaptain={!game.played && !busy ? setCaptain : undefined} />
     {!game.played && <section className="league-panel">
       <h2>Pick eight golfers</h2>
       <div className="league-panel-body">
@@ -107,10 +133,14 @@ function PracticeLineup({ game, golfers, play, busy, error }) {
             </li>;
           })}</ul>
         </div>)}
-        {error && <p role="alert">{error}</p>}
-        <button className="league-primary" disabled={busy || !ready}>Play round {game.played+1}</button>
       </div>
     </section>
+    <div className="draft-action-bar">
+      {error && <p role="alert">{error}</p>}
+      {!ready && <p className="ltg-muted">Fill all eight roster spots, assign four starters, and choose a captain.</p>}
+      <span>{roster.length}/8 picked · {starters.length}/4 starting</span>
+      <button className="league-primary" disabled={busy || !ready}>Play round {game.played+1}</button>
+    </div>
   </form>;
 }
 
@@ -151,6 +181,8 @@ export default function PracticeReplay({ initial, advance, reset, leaguePath }) 
     </section>
     {showLineup && !game.finished && <PracticeLineup key={game.version} game={game} golfers={golfers}
       play={body => update(() => advance(body))} busy={busy} error={error} />}
+    {game.finished && <TeamScorecard roster={replayCards(game,golfers,game.roster,game.starters,game.captain)}
+      heading="Final lineup" note="Hover or tap Stats for each golfer’s practice points." />}
     {game.played > 0 && <PracticeStandings game={game} golfers={golfers} />}
     <p><Link to={leaguePath}>Return to your league</Link></p>
   </>;

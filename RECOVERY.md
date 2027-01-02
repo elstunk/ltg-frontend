@@ -289,3 +289,19 @@ The browser rehearsal test builds a roster, chooses a captain, changes a
 starter for round two, reveals four rounds against 11 sample lineups, reloads
 saved progress and starts over. The optional LTG_TEST_PRACTICE file supplies
 historical tournament results for the disposable test.
+
+### Slot-based roster editing
+
+The Lumber Yard scorecard exposes open starter and bench slots as tier-scoped
+pickers. Managers can search eligible golfers, filter by whether a golfer is
+already rostered, and sort by name or available event data. The captain
+control selects one rostered golfer. Stats display on hover and have a button
+for touch and keyboard users. The replay shows earned points as rounds are
+revealed. The save or play bar stays visible and requires eight legal roster
+picks, four legal starters and a captain.
+
+The picker details view keeps the search, sort and filters intact when
+returning to the field. It loads finalized team history for signed-in
+managers or shows the rounds already revealed in a replay. The profile
+uses the Lumber Yard scorecard style with layout ideas from the screenshots
+of Splash Sports provided by the owner.

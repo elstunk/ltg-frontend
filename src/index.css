@@ -132,22 +132,56 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   color: #342600;
   font-weight: 700;
 }
-.team-scorecard { margin: 0 0 18px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--ltg-paper); }
+.team-scorecard { margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--ltg-paper); }
 .team-scorecard-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 12px 14px; color: var(--ltg-cream); background: var(--ltg-forest); border-bottom: 3px solid var(--ltg-gold); }
 .team-scorecard-heading h2 { margin: 0; font: bold 1.35rem Georgia, serif; }
 .team-scorecard-heading p { margin: 4px 0 0; font-size: .84rem; }
 .team-scorecard-heading a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ltg-cream); }
 .team-scorecard-note { margin: 0; padding: 10px 14px; color: #4b6257; font-size: .875rem; }
-.team-scorecard table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.team-scorecard :is(th,td) { text-align: left; vertical-align: top; padding: 7px 9px; border-top: 1px solid var(--line); }
-.team-scorecard thead { background: var(--ltg-cream); }
-.team-scorecard th:first-child { width: 3rem; }
-.team-scorecard-slots { list-style: none; padding: 0; margin: 0; }
-.team-scorecard-slots li + li { margin-top: 5px; }
-.team-scorecard-slots a { color: var(--ltg-forest); font-weight: 700; }
-.team-scorecard-slots small { display: block; color: #4b6257; font-size: .8rem; }
-.team-scorecard-captain { width: fit-content; border-radius: 4px; background: #f7e9bd; padding: 1px 5px; }
+.team-scorecard-heading { border-radius: 11px 11px 0 0; }
+.team-scorecard-row { padding: 10px 12px 13px; border-top: 1px solid var(--line); }
+.team-scorecard-row h3 { margin: 0 0 8px; font: bold 1.1rem Georgia, serif; }
+.team-scorecard-grid, .lineup-picker-golfers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.team-scorecard-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.team-scorecard-grid > li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 8px; border: 1px dashed #aa9b80; border-radius: 8px; }
+.team-scorecard-grid > li[data-filled="true"] { background: var(--ltg-cream); border-style: solid; border-color: var(--line); }
+.team-scorecard-grid a { color: var(--ltg-forest); font-weight: 700; }
+.team-scorecard-tier { color: #47594c; font-size: .8rem; font-weight: 700; }
+.team-scorecard-grid small { font-size: .78rem; }
+.team-scorecard-pick { width: 100%; font-weight: 650; padding: 6px !important; font-size: .88rem; }
+.team-scorecard-captain { width: fit-content; border-radius: 5px; padding: 1px 6px; }
+.team-scorecard-captain[aria-pressed="true"], small.team-scorecard-captain { background: #f7e9bd; border-color: #a08546; }
 .team-scorecard-empty { color: #4b6257; font-size: .84rem; }
+.lineup-picker { box-sizing: border-box; width: min(650px,calc(100% - 20px)); max-height: min(720px,calc(100dvh - 20px)); padding: 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ltg-forest); background: var(--ltg-paper); }
+.lineup-picker::backdrop { background: #102519b3; }
+.lineup-picker-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+.lineup-picker-heading h3 { margin: 0; font: bold 1.3rem Georgia, serif; }
+.lineup-picker label { display: grid; gap: 5px; margin-bottom: 12px; }
+.lineup-picker input { padding: 10px; min-height: 44px; border: 1px solid #a3967d; border-radius: 6px; background: white; }
+.lineup-picker-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.lineup-picker select { min-height: 44px; padding: 8px; }
+.lineup-picker-golfers { grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); }
+.lineup-picker-golfers > li { position: relative; padding: 6px; background: var(--ltg-cream); border: 1px solid var(--line); border-radius: 8px; }
+.lineup-picker-golfers > li > button { width: 100%; text-align: left; }
+.lineup-picker-golfers small { display: block; }
+.lineup-picker-golfers .lineup-picker-details { border: 0; background: transparent; text-decoration: underline; }
+.lineup-golfer-profile h4 { font: bold 1.55rem Georgia, serif; margin: 12px 0 4px; }
+.lineup-golfer-profile h5 { font-size: 1rem; margin-bottom: 6px; }
+.scorecard-stats button { font-size: .8rem; text-decoration: underline; }
+.scorecard-stats dl { display: none; margin: 4px 0 0; padding: 8px; min-width: 100px; font-size: .8rem; background: #fffdf5; border: 1px solid var(--line); border-radius: 6px; }
+.scorecard-stats[data-open="true"] dl { display: block; }
+.scorecard-stats dl div + div { border-top: 1px solid var(--line); padding-top: 3px; margin-top: 3px; }
+.scorecard-stats dd { margin: 0; font-weight: 700; }
+@media (hover:hover) {
+  .team-scorecard-grid > li:hover .scorecard-stats dl, .lineup-picker-golfers > li:hover .scorecard-stats dl { display: block; }
+  .scorecard-stats dl { position: absolute; z-index: 4; left: 6px; right: 6px; top: 100%; box-shadow: 0 4px 12px #173b2730; }
+}
+@media (max-width:600px) {
+  .team-scorecard-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.draft-action-bar { position: sticky; z-index: 3; bottom: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-top: 3px solid var(--ltg-gold); border-radius: 9px; background: var(--ltg-paper); box-shadow: 0 -4px 14px #183b2719; }
+.draft-action-bar span { font-size: .84rem; font-weight: 700; margin-right: auto; }
+.draft-action-bar p { margin: 0; width: 100%; }
 .lineup-tier { padding: 12px; margin: 16px 0; background: var(--soft); border-radius: 14px; }
 .lineup-tier h2 {
   display: flex;

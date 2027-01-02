@@ -122,14 +122,48 @@ function Roster({ id, data }) {
     });
   }
   const count = (players, list) => players.filter(p => list.includes(p.player_id)).length;
+  const used = pid => (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
+  function statsFor(player) {
+    const stats = [];
+    if (team?.season) stats.push(["Segment uses left",Math.max(0,3-used(player.player_id))]);
+    if (player.last8_avg != null) stats.push(["Last 8 avg",fmt(player.last8_avg)]);
+    if (player.last4_trend != null) stats.push(["Last 4 trend",fmt(player.last4_trend)]);
+    if (player.cuts_made != null) stats.push(["Cuts made",player.cuts_made]);
+    return stats;
+  }
   const card = groups.flatMap(({tier,players}) => players.filter(p => roster.includes(p.player_id)).map(p => ({
     id:p.player_id, name:p.name, tier, starting:starters.includes(p.player_id), captain:captain === p.player_id,
     status:status(p) || (locked(p) ? "Tee locked" : ""),
-    href:"#lineup-player-" + encodeURIComponent(p.player_id)
+    href:"#lineup-player-" + encodeURIComponent(p.player_id),stats:statsFor(p),canCaptain:!status(p)
   })));
   const complete = roster.includes(captain) && groups.every(({ tier, players }) =>
     count(players, roster) === limits[tier] && count(players, starters) === limits[tier] / 2);
   const exhausted = pid => team?.otherStarts?.[pid] >= 3;
+  function slotChoices({ tier, starting }) {
+    const players = groups.find(group => group.tier === tier).players;
+    if (busy || finished || fieldUpdate || (starting && count(players,starters) >= limits[tier] / 2)) return [];
+    const room = !frozen && count(players,roster) < limits[tier];
+    return players.filter(player => {
+      const id = player.player_id;
+      if (locked(player) || status(player)) return false;
+      if (roster.includes(id)) return starting && !starters.includes(id) && !exhausted(id);
+      return room && (!starting || !exhausted(id));
+    }).map(player => ({
+      id:player.player_id,name:player.name,
+      detail:roster.includes(player.player_id) ? "On your bench" :
+        player.tee_time && "Tee time · " + new Date(player.tee_time).toLocaleString(),
+      stats:statsFor(player),onRoster:roster.includes(player.player_id),
+      hasTeamHistory:Boolean(localStorage.getItem("ltg_session")),
+      teeTime:Date.parse(player.tee_time),recent:player.last8_avg == null ? null : Number(player.last8_avg),
+      usesLeft:team?.season ? Math.max(0,3-used(player.player_id)) : null
+    }));
+  }
+  function pickSlot(pid, slot) {
+    if (!slotChoices(slot).some(golfer => golfer.id === pid)) return;
+    setDraft({...draft, roster:roster.includes(pid) ? roster : [...roster,pid],
+      starters:slot.starting ? [...starters,pid] : starters});
+    setMessage("");
+  }
   function replacements(player, players) {
     if (!team || finished || fieldUpdate || locked(player) || !starters.includes(player.player_id)) return [];
     return players.filter(p => roster.includes(p.player_id) && !starters.includes(p.player_id) &&
@@ -192,7 +226,9 @@ function Roster({ id, data }) {
       heading={`${team ? "Round " + team.round : "Draft only"} · ${roster.length}/8 roster · ${starters.length}/4 starting`}
       note={finished ? "Tournament complete." : frozen ? "Roster and captain locked. Starters lock individually at their tee times." :
         "Pick eight golfers. Choose four starters and a captain before first tee."}
-      action={team && !finished && <a href="#lineup-save">Go to save</a>} />
+      choices={slotChoices} pick={pickSlot} setCaptain={!busy && !frozen && !finished && !fieldUpdate ? pid => {
+        setDraft({...draft,captain:pid}); setMessage("");
+      } : undefined} />
     {team?.season && <p><Link to="/season">{team.season} · Segment {team.segment}</Link> · Three starts per golfer.
       Saved starts reserve a use. Benching all rounds costs no use.</p>}
     {!team && data.season && data.submission_enabled && localStorage.getItem("ltg_session") &&
@@ -232,7 +268,6 @@ function Roster({ id, data }) {
             const on = roster.includes(pid);
             const start = starters.includes(pid);
             const teeLocked = locked(p);
-            const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
             return <div key={pid} id={`lineup-player-${pid}`} className="lineup-player" data-selected={on}>
               <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || teeLocked ||
                 (!on && (picked >= max || status(p)))} onClick={() => toggle(pid, false)}>
@@ -245,7 +280,7 @@ function Roster({ id, data }) {
                 {swapCandidates.has(p) && <span data-tone="starter">Eligible swap</span>}
               </div>}
               {team?.season && <p className="lineup-usage" data-used-up={exhausted(pid)}>
-                {used}/3 used or reserved · {Math.max(0,3-used)} left
+                {used(pid)}/3 used or reserved · {Math.max(0,3-used(pid))} left
                 {exhausted(pid) ? " · Bench only" : team.thisEvent?.includes(pid) ? " · This event included" : ""}
               </p>}
               {on && <div className="ltg-actions lineup-roles"><button className="lineup-start" aria-pressed={start}
@@ -267,8 +302,10 @@ function Roster({ id, data }) {
         </div>
       </section>;
     })}
-    <div className="lineup-footer" id="lineup-save">
+    <div className="lineup-footer draft-action-bar" id="lineup-save">
     {message && <p role="alert">{message}</p>}
+    {!complete && !finished && <p className="ltg-muted">Fill all eight roster spots, assign four starters, and choose a captain to save.</p>}
+    <span>{roster.length}/8 picked · {starters.length}/4 starting</span>
     <button disabled={!team || busy || fieldUpdate || !complete || starters.some(exhausted) || (!frozen && data.player_form.some(p => status(p) === "Withdrawn" && roster.includes(p.player_id)))}
       style={styles.primaryBtn} onClick={submit}>Submit Lineup</button>
     <button disabled={busy} style={styles.secondaryBtn} onClick={() => {

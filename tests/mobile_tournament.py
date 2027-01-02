@@ -141,14 +141,35 @@ try:
             page.get_by_role('button',name='Tier '+tier+' · 0/'+str(count),exact=True).click()
             options = page.locator('.practice-field button')
             selected[tier] = [options.nth(i).inner_text() for i in range(count)]
-            for name in selected[tier]:
-                button(name).click()
-            for name in selected[tier][:count//2]:
-                button('Start '+name).click()
-        page.get_by_role('radio',name='Captain '+selected['A'][0],exact=True).check()
+            for i, name in enumerate(selected[tier]):
+                role = 'starter' if i < count//2 else 'bench golfer'
+                button('Choose Tier '+tier+' '+role).first.click()
+                dialog = page.get_by_role('dialog')
+                if tier == 'A' and i == 0:
+                    names = dialog.locator('.lineup-picker-golfers > li > button:first-child')
+                    last_name = names.last.inner_text()
+                    dialog.get_by_label('Sort golfers').select_option('reverse')
+                    expect(names.first).to_have_text(last_name)
+                    dialog.get_by_label('Filter golfers').select_option('roster')
+                    expect(dialog.get_by_text('No eligible golfers match.',exact=True)).to_be_visible()
+                    dialog.get_by_label('Filter golfers').select_option('field')
+                dialog.get_by_label('Search golfers').fill(name)
+                if tier == 'A' and i == 0:
+                    dialog.get_by_role('button',name='Details for '+name,exact=True).click()
+                    expect(dialog.get_by_role('heading',name=name,exact=True)).to_be_visible()
+                    dialog.get_by_role('button',name='Back to golfers',exact=True).click()
+                    expect(dialog.get_by_label('Search golfers')).to_have_value(name)
+                    dialog.get_by_role('button',name='Details for '+name,exact=True).click()
+                    dialog.get_by_role('button',name='Choose '+name,exact=True).click()
+                else:
+                    dialog.get_by_role('button',name=name,exact=True).click()
+                expect(dialog).to_have_count(0)
+        expect(button('Play round 1')).to_be_disabled()
+        button('Make '+selected['A'][0]+' captain').click()
+        expect(page.get_by_role('radio',name='Captain '+selected['A'][0],exact=True)).to_be_checked()
         scorecard = page.get_by_role('region',name='Team scorecard')
         expect(scorecard).to_contain_text('8/8 roster · 4/4 starting')
-        expect(scorecard.get_by_text('Captain',exact=True)).to_be_visible()
+        expect(scorecard.get_by_role('button',name='Make '+selected['A'][0]+' captain')).to_have_attribute('aria-pressed','true')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if os.getenv('PRACTICE_SCREENSHOT'):
             scorecard.screenshot(path=os.environ['PRACTICE_SCREENSHOT'])
@@ -169,6 +190,11 @@ try:
                                     else 'Standings after round '+str(round))).to_be_visible()
             expect(page.locator('.practice-board > li')).to_have_count(12)
         expect(page.get_by_role('link',name='View the historical tournament result')).to_be_visible()
+        card = scorecard.locator('li').filter(has=page.get_by_text(selected['A'][0],exact=True))
+        card.hover()
+        expect(card.get_by_text('Points earned',exact=True)).to_be_visible()
+        card.get_by_role('button',name='Stats').click()
+        expect(card.get_by_role('button',name='Stats')).to_have_attribute('aria-expanded','true')
         expect(page.locator('.practice-board > li[data-own=true]')).to_contain_text('My Practice Team')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         button('Replay from round 1').click()

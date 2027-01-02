@@ -20,7 +20,7 @@ export function GolferEvents({ events }) {
   </ul>;
 }
 
-function MyGolferEvents({ playerId }) {
+export function MyGolferEvents({ playerId }) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
