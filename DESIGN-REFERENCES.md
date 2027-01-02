@@ -23,6 +23,10 @@ records what to carry forward into the web app and future mobile app.
 | American Express in-progress home | Favor a compact event card with round scores and total, then show the captain and golfer status inline. |
 | Rankings with the manager's team highlighted | Keep both scoring scopes visible in the column labels and preserve tie labels. |
 | Farmers Insurance Open dark view | Keep the same information hierarchy in low-light themes. Use distinct markers for captain and verified cuts without relying on color alone. |
+| Desktop Sentry scorecard during a suspension | Keep the event status and team round totals at the top. Use one compact line per golfer on wider screens, with starter or bench placement, captain, starts used or reserved, round points and total easy to scan. Show delay or withdrawal badges from confirmed data. |
+| Desktop Player Pool with starts, form, ownership and odds | Keep player name and selection visible while browsing sortable stats. Make starts used and remaining availability readable at a glance, with a text equivalent for touch and screen readers. Show odds, ownership, projections and form only when the corresponding data is available. |
+| PGA Fantasy lineup-limit, swaps and scoring rules screenshot | Use the section order as a writing reference for lineup timing, segment usage, swaps, captain and scoring. The PGA reference describes automatic swaps, hole-by-hole points, a double captain and FedExCup bonuses. The owner-confirmed [LTG rules](https://github.com/elstunk/ltg-backend/blob/caddy/agent-handoff/RULES.md) govern LTG. |
+| Desktop overall standings with Segment, Tournament and Search | Keep each scope explicit. Put team search near the scope controls, keep rank and team aligned on the left, and align total points on the right. A search result should retain its original rank in the selected scope. |
 
 ## Lumber Yard application
 
