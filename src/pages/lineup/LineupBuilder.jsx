@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
 import { API_BASE, loadResearch } from "../../lib/tournaments.js";
+import { LineupGolferHistory } from "./GolferEvents.jsx";
 
 // Key we’ll use to persist unfinished picks in the browser
 const draftKey = (tid) => `ltg_lineup_draft_${tid}`;
@@ -215,6 +216,7 @@ function Roster({ id, data }) {
       const max = limits[tier];
       const picked = count(players, roster);
       const starting = count(players, starters);
+      const swapCandidates = new Set(players.filter(status).flatMap(player => replacements(player, players)));
       return <section key={tier} className="lineup-tier">
         <h2><span>Tier {tier}</span><small>{picked}/{max} roster · {starting}/{max / 2} starting</small></h2>
         <div className="lineup-grid">
@@ -222,19 +224,26 @@ function Roster({ id, data }) {
             const pid = p.player_id;
             const on = roster.includes(pid);
             const start = starters.includes(pid);
+            const teeLocked = locked(p);
             const used = (team?.otherStarts?.[pid] ?? 0) + Number(team?.thisEvent?.includes(pid) || false);
             return <div key={pid} className="lineup-player" data-selected={on}>
-              <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || locked(p) ||
+              <button className="lineup-pick" aria-pressed={on} disabled={busy || frozen || teeLocked ||
                 (!on && (picked >= max || status(p)))} onClick={() => toggle(pid, false)}>
                 {p.name}{status(p) && " · " + status(p)}<span aria-hidden="true">{on ? "✓" : "+"}</span>
               </button>
-              {team?.season && <div style={{margin:"6px 0",fontSize:14}}>
+              {on && <div className="lineup-badges">
+                <span data-tone={start ? "starter" : undefined}>{start ? "Starter" : "Bench"}</span>
+                {captain === pid && <span data-tone="captain">Captain</span>}
+                {(finished || teeLocked) && <span data-tone="locked">{finished ? "Event complete" : "Tee locked"}</span>}
+                {swapCandidates.has(p) && <span data-tone="starter">Eligible swap</span>}
+              </div>}
+              {team?.season && <p className="lineup-usage" data-used-up={exhausted(pid)}>
                 {used}/3 used or reserved · {Math.max(0,3-used)} left
                 {exhausted(pid) ? " · Bench only" : team.thisEvent?.includes(pid) ? " · This event included" : ""}
-              </div>}
+              </p>}
               {on && <div className="ltg-actions lineup-roles"><button className="lineup-start" aria-pressed={start}
                 aria-label={"Start " + p.name} onClick={() => toggle(pid, true)}
-                disabled={busy || locked(p) || (!start && (exhausted(pid) || starting >= max / 2 || status(p)))}>
+                disabled={busy || teeLocked || (!start && (exhausted(pid) || starting >= max / 2 || status(p)))}>
                 {start ? "Starting" : "Bench"}
               </button>
               <label className="lineup-captain">
@@ -243,8 +252,9 @@ function Roster({ id, data }) {
                   onChange={() => { setDraft({...draft, captain: pid}); setMessage(""); }} />
                 Captain · 1.25×
               </label></div>}
-              {p.tee_time && <div className="ltg-muted">{locked(p) ? "Locked · " : "Tee time · "}{new Date(p.tee_time).toLocaleString()}</div>}
+              {p.tee_time && <div className="ltg-muted">Tee time · {new Date(p.tee_time).toLocaleString()}</div>}
               {p.last8_avg != null && <div>L8 {fmt(p.last8_avg)} · Trend {fmt(p.last4_trend)} · Cuts {p.cuts_made ?? "–"}</div>}
+              {localStorage.getItem("ltg_session") && <LineupGolferHistory player={p} />}
             </div>;
           })}
         </div>

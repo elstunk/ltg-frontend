@@ -205,3 +205,42 @@ screen during review.
 Run `python tests/leagues.py` against the same local preview for mobile league
 coverage using a fixture API. The accompanying backend draft PR adds the
 private league API and database migration.
+
+## Lineup indicators and golfer history
+
+Lineup cards show starter or bench, captain, tee lock, segment uses and any
+eligible same-tier swap for an affected starter. The manager submits the swap.
+Signed-in managers can expand Team history from any golfer card to see their own
+finalized tournaments, including round points, finish bonus and the included
+captain boost. League team history uses the same breakdown for its selected
+tournaments. The mobile tournament test covers the badges and history for two
+finalized synthetic events using the companion backend and a fake email sender.
+
+## Fantasy design references
+
+- **DraftKings** separates Lineups, Contests and Leagues in its navigation.
+  Its public golf rules make lineup constraints and point sources easy to
+  look up. Keep the weekly lineup and season league as distinct destinations
+  in LTG, with the tier and start counts visible during edits. Show a
+  contribution breakdown wherever a manager reviews a final score.
+  [Leagues](https://www.draftkings.com/leagues)
+  [Golf rules](https://www.draftkings.com/help/rules/golf/classic)
+- **NBA.com** gives season summaries and individual games separate views,
+  with filters for season, situation and stat category. Use that structure
+  for LTG golfer history. Keep season and segment filters, then make each
+  tournament a direct link to its leaderboard. A future golfer comparison
+  can put points per start beside total points and show the number of starts.
+  [Player stats](https://www.nba.com/stats/players/traditional)
+  [Game logs](https://www.nba.com/stats/players/boxscores)
+- **FanDuel Research** separates player news, lineup status and projections.
+  Its NBA lineup reports pair changes with the affected replacement.
+  A future LTG alert should show the confirmed status, update time, eligible
+  same-tier bench golfers and the next relevant tee lock together. Keep
+  projections distinct from confirmed results if LTG ever adds them.
+  [Lineup reports](https://www.fanduel.com/research/nba/player-news/lineups)
+  [Golf projections](https://www.fanduel.com/research/pga/fantasy/daily-golf-projections)
+
+The signed-in DraftKings league workspace and FanDuel private contest
+workflows were unavailable in the public review. For LTG league creation,
+the existing commissioner flow remains the reference. Keep league name and
+team name first, with tournament selection and invitations on the next screen.

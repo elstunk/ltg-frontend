@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
+import { GolferEvents } from "../lineup/GolferEvents.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -321,7 +322,7 @@ function golferTotals(entries) {
       golfer.captain += Number(result.captain);
       golfer.points += result.points;
       golfer.extra += result.captainExtra;
-      golfer.events.push({ ...result, eventId:entry.id, name:entry.name });
+      golfer.events.push({ ...result, eventId:entry.id, name:entry.name, season:entry.season, segment:entry.segment });
     }
   }
   return [...history.values()].sort((a,b) => b.points - a.points || a.name.localeCompare(b.name));
@@ -340,13 +341,7 @@ function GolferHistory({ entries }) {
           <div><dt>Captain</dt><dd>{golfer.captain}</dd></div>
           <div><dt>Captain extra</dt><dd>{points(golfer.extra)}</dd></div>
         </dl>
-        <ul className="league-list">{golfer.events.map(event => <li key={event.eventId}>
-          <div><Link to={"/leaderboard/" + event.eventId}>{event.name}</Link>
-            <small>{event.started ? "Started" : "Bench"}{event.captain ? " · Captain" : ""}
-              {" · "}{points(event.roundPoints)} round points · {points(event.finishBonus)} finish bonus</small>
-          </div>
-          <strong>{points(event.points)}</strong>
-        </li>)}</ul>
+        <GolferEvents events={golfer.events} />
       </details>)}</div>}
   </Panel>;
 }
