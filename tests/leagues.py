@@ -12,6 +12,7 @@ league = {
     **summary,
     "announcement": "Practice round opens Friday.",
     "commissioner": True,
+    "has_history": True,
     "season": 2099,
     "seasons": [2099],
     "teams": [{"id": 23, "team_name": "The Rams", "commissioner": True},
@@ -29,10 +30,22 @@ settings = {
     "announcement": league["announcement"],
     "invitations_open": True,
     "invitations": [],
+    "teams": league["teams"],
     "events": [{"id": 15, "name": "Clubhouse Classic", "season": 2099, "segment": 2,
                 "editable": True, "selected": False}],
 }
-team = {"name": "The Rams", "own": True, "entries": [{
+career = {"team": "The Rams", "manager": "Sample Manager", "memberId": 23, "active": True,
+          "tournaments": 80, "tournamentWins": 12.5, "winRate": .15625, "turkey": 1}
+archive = {"snapshotDate": "2026-12-30", "teams": [
+    career, {"team": "Alumni Team", "manager": "Alumni Manager", "active": False,
+             "tournaments": 60, "tournamentWins": 8, "winRate": .133}],
+    "salmonHallOfFame": [{"manager": "Sample Manager", "status": "Record", "tournaments": 22}]}
+finance = {"buyInCents": 25000, "awards": [{"name": "Most Wins", "cents": 5000}], "events": [],
+           "draftValues": [{"espnId": "111", "name": "Club Classic", "segment": 1, "valueCents": 10000,
+                            "sourceEvent": "Old Club Classic", "sourceCents": 10000},
+                           {"espnId": "222", "name": "New Open", "segment": 2, "valueCents": None}]}
+team = {"name": "The Rams", "own": True, "hasHistory": True,
+        "career": {**career, "snapshotDate": archive["snapshotDate"]}, "entries": [{
     "id": 14, "name": "Practice Open", "season": 2099, "segment": 1, "final": True,
     "points": 72.5, "captain": "Tiger Woods",
     "roster": [{"id": 1, "name": "Tiger Woods", "tier": "A"}],
@@ -48,7 +61,8 @@ def respond(route):
     if method == "GET":
         replies = {"/me": {"ok": True}, "/tournaments": [], "/leagues": {
             "leagues": [summary], "invitations": []}, league_url: league,
-            league_url + "/settings": settings, team_url: team}
+            league_url + "/settings": settings, team_url: team, league_url + "/history": {"archive": archive},
+            league_url + "/finance": finance}
         if path not in replies:
             errors.append(path)
             return route.abort()
@@ -65,6 +79,9 @@ def respond(route):
         settings["invitations"].append({"id": 16, "email": body["email"]})
     elif (method, path) == ("PATCH", league_url + "/tournaments/15"):
         settings["events"][0]["selected"] = body["enabled"]
+    elif (method, path) == ("PATCH", league_url + "/finance/draft/111"):
+        assert body["valueCents"] == 11050
+        finance["draftValues"][0]["valueCents"] = body["valueCents"]
     else:
         errors.append((method, path))
         return route.abort()
@@ -114,6 +131,10 @@ with sync_playwright() as pw:
     expect(page.get_by_text("test@example.invalid")).to_be_visible()
     page.get_by_role("button", name="Add Clubhouse Classic").click()
     expect(page.get_by_role("button", name="Remove Clubhouse Classic")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("heading", name="Edit 2027 draft values").locator("..").get_by_text("Segment 1", exact=True).click()
+    page.get_by_label("Club Classic ($)", exact=True).fill("110.50")
+    page.get_by_role("button", name="Save Club Classic ($)", exact=True).click()
+    expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
     fits(page)
 
     page.get_by_role("link", name="League home").click()
@@ -127,6 +148,20 @@ with sync_playwright() as pw:
     fits(page)
     page.get_by_label("Segment", exact=True).select_option("2")
     expect(page.get_by_text("Tiger Woods", exact=True)).to_have_count(0)
+    expect(page.get_by_role("heading", name="Career record").locator("..")).to_contain_text("12.5")
+    page.get_by_role("link", name="Lumber History").click()
+    expect(page.get_by_role("heading", name="Salmon Hall of Fame").locator("..")).to_contain_text("22 tournaments")
+    page.get_by_label("Filter career teams").select_option("active")
+    expect(page.get_by_role("heading", name="Alumni Team")).to_have_count(0)
+    expect(page.get_by_role("link", name="The Rams")).to_be_visible()
+    fits(page)
+    page.get_by_role("link", name="Finance").click()
+    expect(page.get_by_text("$250", exact=False)).to_be_visible()
+    expect(page.get_by_text("$110.50", exact=True)).to_have_count(2)
+    page.get_by_label("Draft finance segment").select_option("2")
+    expect(page.get_by_text("Not set", exact=True)).to_be_visible()
+    expect(page.get_by_text("Club Classic", exact=True)).to_have_count(0)
+    fits(page)
     assert not errors, errors
-    print("League home, creation, commissioner settings and golfer history passed at 320px")
+    print("League, career archive, Salmon Hall of Fame and finance passed at 320px")
     browser.close()

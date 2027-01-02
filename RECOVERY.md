@@ -244,3 +244,18 @@ The signed-in DraftKings league workspace and FanDuel private contest
 workflows were unavailable in the public review. For LTG league creation,
 the existing commissioner flow remains the reference. Keep league name and
 team name first, with tournament selection and invitations on the next screen.
+
+## Mobile review for Lumber History and Finance
+
+The mobile web layout also provides a starting point for the app. The review
+rechecked [NBA.com player stats](https://www.nba.com/stats/players/traditional)
+for filtering and ranking, [DraftKings golf rules](https://www.draftkings.com/help/rules/golf/classic)
+for labeling prize structures separately from results, and
+[FanDuel lineup reports](https://www.fanduel.com/research/nba/player-news/lineups)
+for making status and supporting context visible together.
+
+The resulting changes are sortable career cards with an active-team filter,
+direct links to linked team records, distinct Hall of Fame streak statuses,
+segment-filtered draft values with subtotals and an unset count, source amounts
+beside draft money values, and touch-sized commissioner dollar controls.
+The browser test covers the 320px navigation, records, filters and dollar edits.

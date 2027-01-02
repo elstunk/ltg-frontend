@@ -244,6 +244,27 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .golfer-history details[open] summary strong::before { content: "▾ "; }
 .golfer-history summary span { white-space: nowrap; color: var(--ltg-forest); font-weight: 700; }
 .golfer-figures { margin: 6px 0; }
+.archive-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(270px,100%),1fr)); }
+.archive-card { min-width: 0; background: var(--ltg-paper); border: 1px solid var(--line); padding: 10px; border-radius: 9px; }
+.archive-card h3, .archive-card p { margin: 0 0 5px; }
+.archive-figures { margin: 8px 0 0; }
+.archive-controls { display: flex; flex-wrap: wrap; gap: 8px 15px; margin-bottom: 12px; }
+.archive-controls label { display: grid; gap: 4px; font-size: .9rem; }
+.salmon-streaks { counter-reset: salmon; }
+.salmon-streaks li { counter-increment: salmon; justify-content: start; }
+.salmon-streaks li::before { content: counter(salmon) "."; min-width: 2ch; }
+.salmon-streaks li > strong { margin-left: auto; text-align: right; }
+.salmon-streaks .archive-active { font-weight: 700; color: var(--ltg-forest); }
+.finance-buy-in { font: bold 1.7rem Georgia, serif; }
+.finance-buy-in small { font: normal .95rem system-ui, sans-serif; }
+.money-list strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.finance-form { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: end; margin: 10px 0 4px; }
+.finance-form label { flex: 1 1 180px; min-width: 0; display: grid; gap: 4px; }
+.finance-form input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--ltg-paper); }
+.finance-form small { flex: 0 0 100%; }
+.finance-segment summary, .league-form details summary { min-height: 44px; align-content: center; cursor: pointer; }
+.finance-segment + .finance-segment { border-top: 1px solid var(--line); }
+.ltg-banner a[aria-current="page"] { text-decoration-thickness: 3px; text-decoration-color: var(--ltg-gold); }
 .ltg-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 680px) {
   .league-overview { grid-template-columns: 1fr; gap: 0; }

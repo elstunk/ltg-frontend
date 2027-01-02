@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API_BASE } from "../../lib/tournaments.js";
 import { GolferEvents } from "../lineup/GolferEvents.jsx";
+import { ArchiveImport, CareerArchive, CareerStats, FinanceBoard, FinanceSettings } from "./LeagueArchive.jsx";
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
@@ -219,6 +220,8 @@ export function LeagueHome() {
   const league = result.data;
   return <Frame title={league?.name || "League"} navigation={league && <>
     <Link to={teamPath(leagueId, league.team_id)}>My team</Link>
+    {league.has_history && <Link to={base + "/history"}>Lumber History</Link>}
+    <Link to={base + "/finance"}>Finance</Link>
     {league.commissioner && <Link to={base + "/settings"}>Commissioner settings</Link>}
   </>}>
     {!league ? <Loading result={result} /> : <>
@@ -244,8 +247,36 @@ export function LeagueHome() {
   </Frame>;
 }
 
+function RecordNavigation({ base, current }) {
+  return <>
+    <Link to={base}>League home</Link>
+    <Link to={base + "/history"} aria-current={current === "history" ? "page" : undefined}>Lumber History</Link>
+    <Link to={base + "/finance"} aria-current={current === "finance" ? "page" : undefined}>Finance</Link>
+  </>;
+}
+
+export function LeagueHistory() {
+  const { leagueId } = useParams();
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base + "/history");
+  return <Frame title="Lumber History" navigation={result.data && <RecordNavigation base={base} current="history" />}>
+    {!result.data ? <Loading result={result} /> : result.data.archive ?
+      <CareerArchive archive={result.data.archive} base={base} Panel={Panel} /> : <p>No history has been imported.</p>}
+  </Frame>;
+}
+
+export function LeagueFinance() {
+  const { leagueId } = useParams();
+  const base = leaguePath(leagueId);
+  const result = useLeagueData(base + "/finance");
+  return <Frame title="Finance" navigation={result.data && <RecordNavigation base={base} current="finance" />}>
+    {result.data ? <FinanceBoard finance={result.data} Panel={Panel} /> : <Loading result={result} />}
+  </Frame>;
+}
+
 function SettingsForm({ data, base, refresh }) {
   const action = useAction();
+  const finance = useLeagueData(data.teams ? base + "/finance" : null);
   function submit(e) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
@@ -285,6 +316,14 @@ function SettingsForm({ data, base, refresh }) {
         <button disabled={action.busy} onClick={() => update(base + "/invitations/" + invite.id, {method:"DELETE"})}>Revoke</button>
       </li>)}</ul>}
     </Panel>
+    {data.teams && <Panel title="Lumber History import">
+      <ArchiveImport teams={data.teams} save={async body => {
+        await leagueApi(base + "/history", {method:"PUT",body});
+        finance.refresh();
+      }} />
+    </Panel>}
+    {finance.data && <FinanceSettings finance={finance.data} Panel={Panel} update={(path,body) =>
+      leagueApi(base + "/finance" + path, {method:"PATCH",body})} />}
     <Panel title="League tournaments">
       <p>Choose from available tournaments. Each selection locks at first tee.</p>
       {!data.events.length ? <p>No tournaments are available to select yet.</p> : <ul className="league-list">{data.events.map(event => <li key={event.id}>
@@ -359,6 +398,10 @@ function TeamDetail({ team, path, refresh }) {
     action.run(() => leagueApi(path, {method:"PATCH",body})).then(result => { if (result) refresh(); });
   }
   return <>
+    {team.career && <Panel title="Career record">
+      <p className="ltg-muted">Lumber History · Excel snapshot from {team.career.snapshotDate}</p>
+      <CareerStats career={team.career} />
+    </Panel>}
     {team.own && <form className="league-form league-rename" onSubmit={rename}>
       <label>Team name<input name="name" defaultValue={team.name} maxLength={50} required /></label>
       <button disabled={action.busy}>Rename team</button>{action.notice}
@@ -390,7 +433,9 @@ export function LeagueTeam() {
   const { leagueId, teamId } = useParams();
   const path = teamPath(leagueId, teamId);
   const result = useLeagueData(path);
-  return <Frame title={result.data?.name || "Team"} navigation={<Link to={leaguePath(leagueId)}>League home</Link>}>
+  const base = leaguePath(leagueId);
+  return <Frame title={result.data?.name || "Team"} navigation={result.data?.hasHistory ?
+    <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}>
     {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} path={path} refresh={result.refresh} />}
   </Frame>;
 }

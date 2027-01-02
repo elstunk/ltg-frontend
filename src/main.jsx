@@ -21,7 +21,7 @@ import Leaderboard from "./pages/leaderboard/Leaderboard.jsx";
 
 import { API_BASE, tournamentsFrom } from "./lib/tournaments.js";
 
-import { LeagueCreator, LeagueHome, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
+import { LeagueCreator, LeagueFinance, LeagueHistory, LeagueHome, LeagueSettings, LeagueSpotlight, LeagueTeam, LeaguesPage }
   from "./pages/leagues/LeaguePages.jsx";
 
 /* ----------------------------------------------------
@@ -310,6 +310,8 @@ const router = createBrowserRouter([
   { path: "/leagues", element: <LeaguesPage /> },
   { path: "/leagues/new", element: <LeagueCreator /> },
   { path: "/leagues/:leagueId", element: <LeagueHome /> },
+  { path: "/leagues/:leagueId/history", element: <LeagueHistory /> },
+  { path: "/leagues/:leagueId/finance", element: <LeagueFinance /> },
   { path: "/leagues/:leagueId/settings", element: <LeagueSettings /> },
   { path: "/leagues/:leagueId/teams/:teamId", element: <LeagueTeam /> },
   { path: "/", element: <HomePage /> },

@@ -1,0 +1,196 @@
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+
+const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", maximumFractionDigits:2});
+const dollars = cents => cents == null ? "Not set" : money.format(cents / 100).replace(/\.00$/, "");
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits:1 });
+const amount = value => value == null ? "—" : number.format(value);
+const activeRecord = row => row.status === "ACTIVE";
+
+export function CareerStats({ career }) {
+  const data = [
+    ["Tournaments",amount(career.tournaments)], ["Wins",amount(career.tournamentWins)],
+    ["Win rate",career.winRate == null ? "—" : number.format(career.winRate * 100) + "%"],
+    ["Segment wins",amount(career.segmentWins)], ["Majors",amount(career.majors)],
+    ["Since last win",amount(career.lastTournamentWin)], ["Turkeys",amount(career.turkey)],
+    ["Carps",amount(career.carp)], ["Final Group",amount(career.finalGroup)]
+  ];
+  return <dl className="league-figures archive-figures">
+    {data.map(([label,value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+  </dl>;
+}
+
+export function CareerArchive({ archive, base, Panel }) {
+  const [scope,setScope] = useState("all");
+  const [sort,setSort] = useState("tournamentWins");
+  const rows = archive.teams.filter(row => scope === "all" || row.active)
+    .sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1) || a.team.localeCompare(b.team));
+  return <>
+    <Panel title="Salmon Hall of Fame">
+      <ol className="league-list salmon-streaks">
+        {archive.salmonHallOfFame.map((row,index) => <li key={index}>
+          <div><strong>{row.manager}</strong><small className={activeRecord(row) ? "archive-active" : ""}>
+            {activeRecord(row) ? "Active streak" : row.status === "Record" ? "League record" : "Completed streak"}
+          </small></div><strong>{row.tournaments} tournaments</strong>
+        </li>)}
+      </ol>
+    </Panel>
+    <Panel title="Career records">
+      <p className="ltg-muted">Excel snapshot from {archive.snapshotDate}. Turkey means three wins in a row. Carp means a full season without a win.</p>
+      <div className="archive-controls">
+        <label>Teams <select aria-label="Filter career teams" value={scope} onChange={e => setScope(e.target.value)}>
+          <option value="all">All teams</option><option value="active">Active teams</option>
+        </select></label>
+        <label>Sort by <select aria-label="Sort career teams" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="tournamentWins">Wins</option><option value="winRate">Win rate</option>
+          <option value="lastTournamentWin">Longest drought</option>
+        </select></label>
+      </div>
+      <div className="archive-grid">{rows.map(row => <article key={row.team} className="archive-card">
+        <h3>{row.memberId ? <Link to={base + "/teams/" + row.memberId}>{row.team}</Link> : row.team}</h3>
+        <p className="ltg-muted">{row.manager} · {row.active ? "Active at snapshot" : "Former team"}</p>
+        <details className="golfer-history">
+          <summary>{amount(row.tournamentWins)} wins in {amount(row.tournaments)} starts <span>Career stats</span></summary>
+          <CareerStats career={row} />
+        </details>
+      </article>)}</div>
+    </Panel>
+  </>;
+}
+
+function ValueList({ rows }) {
+  return rows.length ? <ul className="league-list money-list">{rows.map(row => <li key={row.id ?? row.espnId}>
+    <div>{row.name}<small>{row.season ? row.season + " · " : ""}Segment {row.segment}
+      {row.sourceEvent && " · 2026: " + dollars(row.sourceCents)}</small></div>
+    <strong>{dollars(row.valueCents)}</strong>
+  </li>)}</ul> : <p>No values are listed yet.</p>;
+}
+
+export function FinanceBoard({ finance, Panel }) {
+  const [segment,setSegment] = useState("");
+  const draft = finance.draftValues.filter(row => !segment || String(row.segment) === segment);
+  const priced = draft.filter(row => row.valueCents != null);
+  const total = priced.reduce((sum,row) => sum + row.valueCents,0);
+  return <>
+    <Panel title="Season buy-in"><p className="finance-buy-in">{dollars(finance.buyInCents)} <small>per manager</small></p></Panel>
+    {finance.draftValues.length > 0 && <Panel title="2027 draft tournament values">
+      <p className="ltg-muted">Proposed values based on 2026 payouts. This is an unpublished schedule.</p>
+      <label className="league-season">Segment <select aria-label="Draft finance segment" value={segment} onChange={e => setSegment(e.target.value)}>
+        <option value="">All segments</option>
+        {[1,2,3].map(value => <option key={value} value={value}>Segment {value}</option>)}
+      </select></label>
+      <p><strong>{dollars(total)}</strong> proposed · {priced.length}/{draft.length} tournaments valued</p>
+      <ValueList rows={draft} />
+    </Panel>}
+    {finance.events.length > 0 && <Panel title="League tournament values"><ValueList rows={finance.events} /></Panel>}
+    {finance.awards.length > 0 && <Panel title="2026 awards reference">
+      <ul className="league-list money-list">{finance.awards.map(row =>
+        <li key={row.name}><span>{row.name}</span><strong>{dollars(row.cents)}</strong></li>)}</ul>
+    </Panel>}
+  </>;
+}
+
+function ValueForm({ label, initial, save }) {
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    const value = new FormData(event.currentTarget).get("amount").trim();
+    const cents = value === "" ? null : Math.round(Number(value) * 100);
+    setBusy(true);
+    setMessage("");
+    try {
+      await save(cents);
+      setMessage("Saved.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="finance-form" onSubmit={submit}>
+    <label>{label}<input name="amount" type="number" inputMode="decimal" min="0" max="999999.99" step=".01"
+      defaultValue={initial == null ? "" : initial / 100} placeholder="Not set" /></label>
+    <button disabled={busy} aria-label={"Save " + label}>Save</button>
+    {message && <small role="status">{message}</small>}
+  </form>;
+}
+
+export function FinanceSettings({ finance, update, Panel }) {
+  const draftValueOptions = finance.draftValues;
+  return <>
+    <Panel title="Finance settings">
+      <ValueForm label="Buy-in per manager ($)" initial={finance.buyInCents} save={value =>
+        update("", {buyInCents:value})} />
+      <p className="ltg-muted">Published values lock at first tee. Clear an amount to leave it unset.</p>
+      {finance.events.map(row => row.editable ?
+        <ValueForm key={row.id} label={row.name + " ($)"} initial={row.valueCents} save={value =>
+          update("/events/" + row.id, {valueCents:value})} /> :
+        <p key={row.id}>{row.name} · {dollars(row.valueCents)} · Locked</p>)}
+    </Panel>
+    {draftValueOptions.length > 0 && <Panel title="Edit 2027 draft values">
+      {[1,2,3].map(segment => <details key={segment} className="finance-segment">
+        <summary>Segment {segment}</summary>
+        {draftValueOptions.filter(row => row.segment === segment).map(row => <div key={row.espnId}>
+          <ValueForm label={row.name + " ($)"} initial={row.valueCents} save={value =>
+            update("/draft/" + row.espnId, {valueCents:value})} />
+          {row.sourceEvent && <small className="ltg-muted">2026 workbook: {row.sourceEvent} · {dollars(row.sourceCents)}</small>}
+        </div>)}
+      </details>)}
+    </Panel>}
+  </>;
+}
+
+export function ArchiveImport({ teams, save }) {
+  const [archive,setArchive] = useState(null);
+  const [message,setMessage] = useState("");
+  const [busy,setBusy] = useState(false);
+  async function load(event) {
+    const file = event.target.files[0];
+    setArchive(null);
+    setMessage("");
+    if (!file) return;
+    try {
+      if (file.size > 128 * 1024) throw new Error("Choose the prepared archive file.");
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data?.teams) || !data.teams.every(row => typeof row?.team === "string") ||
+        !Array.isArray(data.salmonHallOfFame)) throw new Error("This file is missing career records or streaks.");
+      setArchive(data);
+    } catch {
+      setMessage("Choose a prepared Lumber History JSON file.");
+    }
+  }
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await save(archive);
+      setMessage("Lumber History saved.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="league-form" onSubmit={submit}>
+    <label>Historical snapshot<input type="file" accept=".json,application/json" onChange={load} /></label>
+    {archive && <>
+      <p>{archive.teams.length} career records · {archive.salmonHallOfFame.length} streaks</p>
+      <details>
+        <summary>Review team links</summary>
+        {archive.teams.map((row,index) => <label key={index}>{row.team}
+          <select value={row.memberId ?? ""} onChange={e => {
+            const memberId = e.target.value ? Number(e.target.value) : null;
+            setArchive({ ...archive, teams:archive.teams.map((team,i) => i === index ? {...team,memberId} : team) });
+          }}>
+            <option value="">Match exact team name if active</option>
+            {teams.map(team => <option key={team.id} value={team.id}>{team.team_name}</option>)}
+          </select>
+        </label>)}
+      </details>
+      <button disabled={busy}>Save historical snapshot</button>
+    </>}
+    {message && <p role="status">{message}</p>}
+  </form>;
+}
