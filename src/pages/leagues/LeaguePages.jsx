@@ -23,6 +23,10 @@ import { LeagueMessages, logoSource, TeamBadge, TeamLogoEditor } from "./LeagueC
 
 const leaguePath = id => "/leagues/" + encodeURIComponent(id);
 const teamPath = (leagueId, teamId) => leaguePath(leagueId) + "/teams/" + encodeURIComponent(teamId);
+const scoresQuery = (event,season,view="scores") => "?" + new URLSearchParams({
+  standings:"tournament", ...(event == null ? {} : {event}), view,
+  ...(season == null ? {} : {season})
+}) + "#league-standings";
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const points = value => value == null ? "—" : number.format(value);
 const boardNames = ["Overall", "Segment 1", "Segment 2", "Segment 3"];
@@ -84,8 +88,9 @@ function useTournamentPolling(active,refresh) {
 }
 
 function Frame({ title, children, navigation, logo, home = false }) {
+  const {leagueId} = useParams();
   return <main className={home ? "ltg-page league-page league-home" : "ltg-page league-page"}>
-    <PageHeader title={title} home={home} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
+    <PageHeader title={title} home={home || Boolean(leagueId && navigation)} logo={logo ? logoSource(logo) : null} navigationLabel="League navigation"
       navigation={navigation} />
     {children}
   </main>;
@@ -206,6 +211,10 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
     ...(first == null ? {} : {first}), ...(round ? {round} : {})
   });
   if (!event) return <p>No tournaments on the league schedule yet.</p>;
+  const lineupState = {leagueScores:base + scoresQuery(event.id,league.season)};
+  const canBuild = !event.final && event.startsAt &&
+    (event.status === "upcoming" && Date.parse(event.startsAt) > Date.now() ||
+      event.status === "live" && teams.some(team => team.id === data?.ownTeamId));
   return <>
     <div className="league-standing-options tournament-picker">
       <label>Event<select value={event.id} onChange={e => chooseEvent(e.target.value)}>
@@ -213,6 +222,12 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
       </select></label>
       {data && <small className="tournament-stamp">{data.final ? "Final" : data.revealed && data.round ?
         `Round ${data.round}` : "Before first tee"}</small>}
+      <div className="event-actions">
+        <Link to={`/research/${event.id}`} state={lineupState}>Research</Link>
+        {canBuild && <Link to={`/lineup/${event.id}`} state={lineupState}>
+          {event.status === "live" ? "Manage lineup" : "Build lineup"}
+        </Link>}
+      </div>
     </div>
     <div className="tournament-view-tabs" role="group" aria-label="Tournament views">
       {tournamentViews.map(([key,label]) => <button type="button" key={key} aria-pressed={key===active}
@@ -220,16 +235,12 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
     </div>
     {!data ? <Loading result={result} /> : <>
       <div className="tournament-scores" hidden={active!=="scores"}>
-        <BeatTheDrop league={league} event={event} data={data} />
-        <BeatTheYard data={data} />
-        <ScoreCorrections data={data} />
-        {data.final && <button className="ltg-compact score-correction-refresh" type="button"
-          onClick={result.refresh}>Check for score corrections</button>}
         {!data.revealed ?
           <p>Standings and roster comparisons open after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           !teams.length ? <p>No lineups submitted for this tournament.</p> :
           <TournamentScorecard key={event.id} data={data} event={event} league={league} teams={teams}
-            logos={logos} comparePath={comparePath} />}
+            logos={logos} comparePath={comparePath} refresh={result.refresh} />}
+        <BeatTheDrop league={league} event={event} data={data} />
       </div>
       {(active==="round" || roundVisited) && <div hidden={active!=="round"}>
         {data.round>0 ? <RoundRoom visible={active==="round"} data={data} league={league} event={event} /> :
@@ -247,7 +258,7 @@ function TournamentStandings({ league, event, chooseEvent, logos, view, chooseVi
   </>;
 }
 
-function TournamentScorecard({ data, event, league, teams, logos, comparePath }) {
+function TournamentScorecard({ data, event, league, teams, logos, comparePath, refresh }) {
   const [query,setQuery] = useState("");
   const search = useRef(null);
   const own = teams.find(team => team.id===data.ownTeamId);
@@ -274,10 +285,6 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
         <Link to={comparePath(benchmark.id)}>View matchup</Link>
       </div>}
     </section>}
-    <SundayChase data={data} teams={teams} own={own} comparePath={comparePath} />
-    <TurningPoint data={data} compare={comparePath} />
-    <TournamentPulse data={data} comparePath={comparePath}
-      scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
     <div className="league-standing-options scorecard-tools">
       {teams.length>1 && <label>Find a team<input ref={search} type="search" value={query}
         onChange={e => setQuery(e.target.value)} placeholder="Team name" /></label>}
@@ -310,6 +317,14 @@ function TournamentScorecard({ data, event, league, teams, logos, comparePath })
         </li>;
       })}
     </ol>
+    <SundayChase data={data} teams={teams} own={own} comparePath={comparePath} />
+    <TurningPoint data={data} compare={comparePath} />
+    <TournamentPulse data={data} comparePath={comparePath}
+      scope={`ltg-checkin:${league.id}:${league.team_id}:${event.id}`} />
+    <BeatTheYard data={data} />
+    <ScoreCorrections data={data} />
+    {data.final && <button className="ltg-compact score-correction-refresh" type="button"
+      onClick={refresh}>Check for score corrections</button>}
     <details className="notebook-fold score-field-fold">
       <summary>
         <span className="score-field-caret" aria-hidden="true" />
@@ -445,10 +460,7 @@ function LeagueOverview({ league, params, setParams }) {
   useTournamentPolling(Boolean(next?.startsAt),checkIn.refresh);
   const latest = league.events.filter(event => event.final).at(-1);
   const featured = next ?? latest;
-  const eventView = key => "?" + new URLSearchParams({
-    standings:"tournament",event:featured.id,view:key,
-    ...(league.season==null ? {} : {season:league.season})
-  }) + "#league-standings";
+  const eventView = key => scoresQuery(featured.id,league.season,key);
   const lineupState = featured ? {leagueScores:leaguePath(league.id)+eventView("scores")} : undefined;
   return <>
     {featured && <section className="league-week" aria-label={live ? "Tournament in progress" : next ? "Next tournament" : "Last tournament"}>
@@ -501,12 +513,6 @@ function LeagueOverview({ league, params, setParams }) {
         <GolfNews />
       </div>
     </div>
-    <StatStrip label="League at a glance" stats={[
-      ["Teams",league.teams.length],
-      ["Scheduled events",league.events.length],
-      ["Finalized events",league.events.filter(event => event.final).length],
-      ["Teams scored",league.boards[0].length]
-    ]} />
   </>;
 }
 
@@ -526,11 +532,6 @@ export function LeagueHome() {
   const base = leaguePath(leagueId);
   const result = useLeagueData(base + (season ? "?season=" + encodeURIComponent(season) : ""));
   const league = result.data;
-  const {hash,search} = useLocation();
-  const loaded = Boolean(league);
-  useEffect(() => {
-    if (loaded && hash==="#league-standings") document.getElementById("league-standings")?.scrollIntoView();
-  },[loaded,hash,search]);
   const messagesPath = base + "/messages";
   const messages = useLeagueData(league ? messagesPath : null);
   const latest = league?.events.filter(event => event.final).at(-1);
@@ -552,16 +553,25 @@ export function LeagueHome() {
       }
     }}>
       <summary>Clubhouse</summary>
-      <div>
-        <Link to="/tournaments">All tournaments</Link>
-        <a href="#league-schedule">League schedule</a>
-        {league.has_history && <Link to={base+"/history"}>Lumber History</Link>}
-        {hasCharts && <a href="#league-stats">League stats</a>}
-        {league.season != null && <a href="#league-toolkit">Start Budget &amp; Cup</a>}
-        {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
-        <Link to={base+"/finance"}>Finance</Link>
-        <Link to={base+"/rules"}>Rules</Link>
-        {league.commissioner && <Link to={base+"/settings"}>Commissioner settings</Link>}
+      <div className="clubhouse-links">
+        <section aria-label="Play">
+          <strong>Play</strong>
+          <a href="#league-schedule">League schedule</a>
+          <Link to="/tournaments">All tournaments</Link>
+          {league.season != null && <a href="#league-toolkit">Start Budget &amp; Cup</a>}
+        </section>
+        {(league.has_history || report.data?.teams.some(team => team.rank === 1)) && <section aria-label="Records">
+          <strong>Records</strong>
+          {hasCharts && <a href="#league-stats">League stats</a>}
+          {league.has_history && <Link to={base+"/history"}>Lumber History</Link>}
+          {report.data?.revealed && report.data.teams.some(team => team.rank === 1) && <a href="#lumber-report">Lumber Report</a>}
+        </section>}
+        <section aria-label="League">
+          <strong>League</strong>
+          <Link to={base+"/rules"}>Rules</Link>
+          <Link to={base+"/finance"}>Finance</Link>
+          {league.commissioner && <Link to={base+"/settings"}>Commissioner settings</Link>}
+        </section>
         <button type="button" onClick={signOut}>Sign out</button>
       </div>
     </details>
@@ -586,7 +596,7 @@ export function LeagueHome() {
       <div className="league-overview league-secondary">
         <Panel title="League schedule" id="league-schedule">
           {league.events.length ? <ul className="league-list">{league.events.map(event => <li key={event.id}>
-            <Link to={(event.final ? "/leaderboard/" : "/research/") + event.id}>{event.name}</Link>
+            <Link to={base + scoresQuery(event.id,league.season)}>{event.name}</Link>
             <small>{[formatEventDate(event.startsAt),`Segment ${event.segment}`,event.final ? "Final" :
               event.status === "live" ? "Live" : ""].filter(Boolean).join(" · ")}</small>
           </li>)}</ul> : <p>Your commissioner can add tournaments once they’re available.</p>}
@@ -698,9 +708,17 @@ export function LeagueCompare() {
   const result = useLeagueData(event ? base + "/tournaments/" + event.id + "/rosters" : null);
   const data = result.data;
 
-  const homeParams = new URLSearchParams({standings:"tournament",
-    ...(season ? {season} : {}), ...(event ? {event:event.id} : {})});
-  return <Frame title="Compare rosters" navigation={<Link to={base + "?" + homeParams}>League home</Link>}>
+  const returnPath = base + scoresQuery(event?.id,season ?? league?.season);
+  function updateMatchup(key,value) {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set("event",event.id);
+      if (value == null) next.delete(key);
+      else next.set(key,value);
+      return next;
+    }, {replace:true});
+  }
+  return <Frame title="Compare rosters" navigation={<Link to={returnPath}>League home</Link>}>
     {!league ? <Loading result={leagueResult} /> : <>
       <div className="compare-controls">
         {league.seasons.length > 1 && <label>Season<select aria-label="Season" value={league.season} onChange={e => setParams({season:e.target.value})}>
@@ -716,17 +734,12 @@ export function LeagueCompare() {
         !data ? <Loading result={result} /> : !data.revealed ?
           <p>Rosters for {data.name} are revealed after first tee. <button type="button" onClick={result.refresh}>Check again</button></p> :
           <RosterComparison teams={data.teams} ownTeamId={data.ownTeamId} key={event.id}
-            logos={badges?.logos}
+            logos={badges?.logos} showHeading={false}
             firstTeam={params.get("first") ?? ""} roundFocus={Number(params.get("round"))}
             rivalry={(left,right) => <LeagueRivalry key={left.id + "-" + right.id}
               leftPath={teamPath(leagueId,left.id)} rightPath={teamPath(leagueId,right.id)} />}
-            opponentId={params.get("opponent") ?? ""} setOpponentId={opponent =>
-              setParams(current => {
-                const next = new URLSearchParams(current);
-                next.set("event",event.id);
-                next.set("opponent",opponent);
-                return next;
-              }, {replace:true})}
+            opponentId={params.get("opponent") ?? ""} setOpponentId={opponent => updateMatchup("opponent",opponent)}
+            onViewChange={updateMatchup}
             note={`Round ${data.final ? data.scoredRounds : data.round} lineup` +
               (data.final ? " · Final points" : data.scoredRounds ? ` · Points through round ${data.scoredRounds}` : " · No points posted yet")} />}
     </>}
@@ -968,6 +981,7 @@ function TeamDetail({ team, base, path, refresh }) {
     <Panel title="Tournament history" id="team-tournaments">
       {entries.length ? <div className="golfer-history">{entries.map(entry => {
         const golferScores = new Map(entry.golferResults.map(score => [score.id,score]));
+        const leagueScores = base + scoresQuery(entry.id,entry.season);
         return <details key={entry.id}>
           <summary><strong>{entry.name}</strong><span>{entry.final ? points(entry.points) + " pts" : "Pending"}</span></summary>
           <p>Segment {entry.segment}{entry.captain ? " · Captain: " + entry.captain : ""}</p>
@@ -977,10 +991,12 @@ function TeamDetail({ team, base, path, refresh }) {
               <small>Tier {golfer.tier}{score && (score.started ? " · Started" : " · Bench")}</small>
             </div>{score && <strong>{points(score.points)} pts</strong>}</li>;
           })}</ul>
-          <p><Link to={(entry.final ? "/leaderboard/" : team.own ? "/lineup/" : "/research/") + entry.id}>
-            {entry.final ? "Tournament leaderboard" : team.own ? "View my lineup" : "Tournament research"}
-          </Link></p>
-          <p><Link to={base + "/compare?event=" + entry.id + "&season=" + entry.season}>Compare tournament rosters</Link></p>
+          <div className="event-actions">
+            <Link to={leagueScores}>League scores</Link>
+            {!entry.final && team.own && <Link to={`/lineup/${entry.id}`} state={{leagueScores}}>View my lineup</Link>}
+            <Link to={base + "/compare?" + new URLSearchParams({event:entry.id,season:entry.season,
+              ...(team.own ? {} : {opponent:team.id})})}>Compare rosters</Link>
+          </div>
         </details>;
       })}</div> : <p>{team.entries.length ? "No lineups match these filters." :
         team.own ? "No saved lineups in your league’s events yet." : "Other teams’ picks appear after first tee."}</p>}
@@ -1020,7 +1036,8 @@ export function LeagueTeam() {
   const result = useLeagueData(path);
   const base = leaguePath(leagueId);
   return <Frame title={result.data?.name || "Team"} logo={result.data?.logo} navigation={<>
-    {result.data?.hasHistory ? <RecordNavigation base={base} /> : <Link to={base}>League home</Link>}
+    <Link to={base}>League home</Link>
+    {result.data?.hasHistory && <Link to={base + "/history"}>Lumber History</Link>}
     {result.data?.own && <a href="#team-settings">Team settings</a>}
   </>}>
     {!result.data ? <Loading result={result} /> : <TeamDetail team={result.data} base={base} path={path} refresh={result.refresh} />}

@@ -75,12 +75,16 @@ function GolferSlot({ golfer, role, shared }) {
 }
 
 export default function RosterComparison({ teams, ownTeamId, opponentId, note, setOpponentId, headingRef, panelId, logos, rivalry,
-  firstTeam = "", roundFocus }) {
+  firstTeam = "", roundFocus, showHeading = true, onViewChange }) {
   const [leftId,setLeftId] = useState(firstTeam);
   const [filter,setFilter] = useState("all");
   const [scoreFocus,setScoreFocus] = useState([1,2,3,4].includes(roundFocus) ? roundFocus-1 : "total");
+  function chooseRound(next) {
+    setScoreFocus(next);
+    onViewChange?.("round",next==="total" ? null : next+1);
+  }
   if (teams.length < 2) return <section className="league-panel">
-    <h2>Compare rosters</h2><div className="league-panel-body"><p>Two submitted rosters are needed to compare.</p></div>
+    {showHeading && <h2>Compare rosters</h2>}<div className="league-panel-body"><p>Two submitted rosters are needed to compare.</p></div>
   </section>;
 
   const left = teams.find(team => String(team.id) === leftId) ?? teams.find(team => team.id === ownTeamId) ?? teams[0];
@@ -103,13 +107,16 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
       {points(gap)} {gap===1 ? "pt" : "pts"} {ahead ? "ahead" : "back"}
     </span>;
   };
-  return <section className="league-panel roster-compare" id={panelId}>
-    <h2 ref={headingRef} tabIndex={-1}>Compare rosters</h2>
+  return <section className="league-panel roster-compare" id={panelId} aria-label={showHeading ? undefined : "Roster matchup"}>
+    {showHeading && <h2 ref={headingRef} tabIndex={-1}>Compare rosters</h2>}
     <div className="league-panel-body">
       {note && <p className="ltg-muted compare-context">{note}</p>}
       <div className="compare-controls">
         <label><span className="compare-team-label">First team{left.id===ownTeamId && <small>Your team</small>}</span>
-          <select aria-label="First team" value={left.id} onChange={event => setLeftId(event.target.value)}>
+          <select aria-label="First team" value={left.id} onChange={event => {
+            setLeftId(event.target.value);
+            onViewChange?.("first",event.target.value);
+          }}>
             {options(teams,left.id)}
           </select>
         </label>
@@ -120,9 +127,9 @@ export default function RosterComparison({ teams, ownTeamId, opponentId, note, s
         </label>
       </div>
       {rounds.length > 0 && <div className="compare-focus" role="group" aria-label="Score comparison period">
-        <button type="button" aria-pressed={focusedRound===null} onClick={() => setScoreFocus("total")}>Total</button>
+        <button type="button" aria-pressed={focusedRound===null} onClick={() => chooseRound("total")}>Total</button>
         {rounds.map(index => <button type="button" key={index} aria-label={`Compare Round ${index+1}`}
-          aria-pressed={focusedRound===index} onClick={() => setScoreFocus(index)}>R{index+1}</button>)}
+          aria-pressed={focusedRound===index} onClick={() => chooseRound(index)}>R{index+1}</button>)}
       </div>}
       {(margin!=null || focusedRound!==null) && <p className="compare-margin" role="status">
         {focusedRound!==null && <span>Round {focusedRound+1} · </span>}

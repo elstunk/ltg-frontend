@@ -5,6 +5,9 @@ import {
   RouterProvider,
   Link,
   Navigate,
+  Outlet,
+  useLocation,
+  useNavigationType,
   useParams,
   useNavigate,
 
@@ -71,6 +74,7 @@ function HomePage() {
   const [loading, setLoading] = React.useState(true);
   const [attempt, setAttempt] = React.useState(0);
   const [query,setQuery] = React.useState("");
+  const eventSearch = React.useRef(null);
   const [eventStatus,setEventStatus] = React.useState("");
   const [page,setPage] = React.useState(0);
   const pageSize = 12;
@@ -124,9 +128,8 @@ function HomePage() {
 
   const featuredPath = featured && encodeURIComponent(featured.id);
   return <main className="ltg-page yard-home">
-    <PageHeader title="The Lumber Yard" home navigationLabel="The Lumber Yard" navigation={<>
-      <Link to="/leagues">League</Link>
-      <a href="#tournament-directory">Tournaments</a>
+    <PageHeader title="Tournaments" home navigationLabel="The Lumber Yard" navigation={<>
+      <Link to="/leagues">League home</Link>
       <Link to="/season">Season standings</Link>
       <Link to="/rules">Rules</Link>
       {signedIn ? <button type="button" onClick={logout}>Sign out</button> : <Link to="/auth/login">Sign in</Link>}
@@ -149,7 +152,7 @@ function HomePage() {
         {!loading && !loadError && !list.length && <p>No tournaments available yet.</p>}
         {!!list.length && <>
           <div className="board-controls tournament-directory-controls">
-            <label>Search tournaments<input type="search" value={query} onChange={e => {
+            <label>Search tournaments<input ref={eventSearch} type="search" value={query} onChange={e => {
               setQuery(e.target.value); setPage(0);
             }} /></label>
             <label>Status<select value={eventStatus} onChange={e => { setEventStatus(e.target.value); setPage(0); }}>
@@ -173,7 +176,12 @@ function HomePage() {
                 {!event.completed && <button className="ltg-compact directory-lineup" onClick={() => nav(`/lineup/${key}`)}>Build lineup</button>}
               </div>
             </li>;
-          })}</ul> : <p>No tournaments match your filters.</p>}
+          })}</ul> : <div className="empty-filters">
+            <p>No tournaments match your filters.</p>
+            <button type="button" className="ltg-compact" onClick={() => {
+              setQuery(""); setEventStatus(""); setPage(0); eventSearch.current?.focus();
+            }}>Clear filters</button>
+          </div>}
           {shown.length > pageSize && <nav className="directory-pages" aria-label="Tournament pages">
             <button type="button" className="ltg-compact" disabled={pageIndex === 0} onClick={() => setPage(pageIndex - 1)}>Previous</button>
             <span aria-live="polite">{pageIndex * pageSize + 1}–{Math.min(shown.length,(pageIndex + 1) * pageSize)} of {shown.length}</span>
@@ -257,7 +265,7 @@ function Verify() {
 function NotFound() {
   return (
     <main className="ltg-page login-page">
-      <PageHeader title="Page not found" />
+      <PageHeader title="Page not found" home />
       <div className="login"><Link to="/">Return to The Lumber Yard</Link></div>
     </main>
   );
@@ -271,7 +279,34 @@ function TournamentRoute({ Page }) {
   return <Page key={id} />;
 }
 
-const router = createBrowserRouter([
+function SiteRoutes() {
+  const {pathname,search,hash} = useLocation();
+  const action = useNavigationType();
+  const previousPath = React.useRef(pathname);
+  React.useEffect(() => {
+    const changedPage = previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (!hash) {
+      if (changedPage && action !== "POP") window.scrollTo(0,0);
+      return;
+    }
+    if (!/^#[\w-]+$/.test(hash)) return;
+    let frame;
+    const observer = new MutationObserver(scroll);
+    function scroll() {
+      const target = document.getElementById(hash.slice(1));
+      if (!target) return;
+      observer.disconnect();
+      frame = requestAnimationFrame(() => target.scrollIntoView({block:"start"}));
+    }
+    observer.observe(document.body,{childList:true,subtree:true});
+    scroll();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  },[pathname,search,hash,action]);
+  return <Outlet />;
+}
+
+const router = createBrowserRouter([{ element:<SiteRoutes />, children:[
   { path: "/season", element: <Season /> },
   { path: "/leagues", element: <LeaguesPage /> },
   { path: "/leagues/new", element: <Navigate to="/leagues" replace /> },
@@ -292,9 +327,9 @@ const router = createBrowserRouter([
   { path: "/auth/login", element: <Login /> },
   { path: "/auth/verify", element: <Verify /> },
   { path: "/lineup/:id", element: <TournamentRoute Page={LineupBuilder} /> },
-  { path: "/leaderboard/:id", element: <TournamentRoute Page={Leaderboard} /> },   // ✅ NEW
+  { path: "/leaderboard/:id", element: <TournamentRoute Page={Leaderboard} /> },
   { path: "*", element: <NotFound /> },
-]);
+]}]);
 
 // Mount
 createRoot(document.getElementById("root")).render(

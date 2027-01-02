@@ -13,11 +13,13 @@ export default function Login() {
   const [cooldowns, setCooldowns] = useState({});
   const [now, setNow] = useState(Date.now);
   const [activeSession, setActiveSession] = useState(false);
+  const [useAnotherEmail,setUseAnotherEmail] = useState(false);
   const receiptHeading = useRef(null);
   const next = signInDestination(params);
   const label = destinationLabel(next);
   const address = receipt ?? email.trim().toLowerCase();
   const remaining = Math.max(0, Math.ceil(((cooldowns[address] ?? 0) - now) / 1000));
+  const showForm = !activeSession || useAnotherEmail || Boolean(email) || Boolean(receipt);
 
   useEffect(() => {
     const token = localStorage.getItem("ltg_session");
@@ -71,9 +73,14 @@ export default function Login() {
     <div className="login">
       {activeSession && <div className="login-resume">
         <p>You’re already signed in.</p>
-        <Link className="league-compare-action" to={next}>Continue to {label}</Link>
+        <div className="event-actions">
+          <Link className="league-compare-action" to={next}>Continue to {label}</Link>
+          {!showForm && <button type="button" className="login-edit-email" onClick={() => setUseAnotherEmail(true)}>
+            Use a different email
+          </button>}
+        </div>
       </div>}
-      {receipt ? <>
+      {showForm && (receipt ? <>
         <h2 ref={receiptHeading} tabIndex={-1}>Check your email</h2>
         <p role="status">If <strong>{receipt}</strong> can access the league, we sent a sign-in link. Check your inbox and spam folder.</p>
         <p>Open the link to continue to {label}.</p>
@@ -92,14 +99,14 @@ export default function Login() {
         <form onSubmit={handleSubmit}>
           <label>Email
             <input type="email" autoComplete="email" value={email} disabled={sending}
-              autoFocus={Object.keys(cooldowns).length > 0}
+              autoFocus={useAnotherEmail || Object.keys(cooldowns).length > 0}
               onChange={event => { setEmail(event.target.value); setNow(Date.now()); }} required />
           </label>
           <button type="submit" disabled={sending || remaining > 0}>
             {sending ? "Sending…" : remaining ? `Send another link in ${remaining}s` : "Send sign-in link"}
           </button>
         </form>
-      </>}
+      </>)}
       {error && <p className="page-alert" role="alert">{error}</p>}
     </div>
   </main>;

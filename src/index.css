@@ -1055,7 +1055,8 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   min-width: 0;
   background: transparent;
   border-color: transparent;
-  font-size: .85rem;
+  font-size: clamp(.72rem,2.65vw,.85rem);
+  overflow-wrap: normal;
   font-weight: 650;
 }
 .ltg-page .tournament-view-tabs button[aria-pressed="true"] {
@@ -1143,7 +1144,17 @@ input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
   background: var(--ltg-forest);
   box-shadow: 0 8px 15px #17291e40;
 }
-.clubhouse-nav > div > a { display: flex; }
+.clubhouse-links > section + section { border-block-start: 1px solid #819781; }
+.clubhouse-links > section > strong {
+  display: block;
+  margin-block-start: .35rem;
+  color: #f2dfac;
+  font-size: .78rem;
+}
+.clubhouse-links > section > a { display: flex; align-items: center; }
+.event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
+.event-actions a { display: inline-flex; align-items: center; min-height: 32px; }
+.ltg-page :is(section,details)[id] { scroll-margin-block-start: 8px; }
 .ltg-page .clubhouse-nav > div > button { margin-block: 4px; }
 .lineup-save-card { justify-content: space-between; }
 .lineup-save-card[data-pending="false"] { border-top-color: #64846c; }

@@ -27,6 +27,7 @@ export default function ResearchPage() {
   const [data,setData] = useState(null);
   const [error,setError] = useState("");
   const [query,setQuery] = useState("");
+  const playerSearch = useRef(null);
   const [tier,setTier] = useState("");
   const [sort,setSort] = useState("name");
   const [descending,setDescending] = useState(false);
@@ -81,7 +82,7 @@ export default function ResearchPage() {
               onClick={() => setTier(value)}>Tier {value}</button>)}
           </div>}
           <div className="board-controls">
-            <label>Search players<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+            <label>Search players<input ref={playerSearch} type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
             {columns.length > 1 && <label>Sort by<select value={ordering} onChange={e => setSort(e.target.value)}>
               {columns.map(([column,name]) => <option key={column} value={column}>{name}</option>)}
             </select></label>}
@@ -91,7 +92,12 @@ export default function ResearchPage() {
           </div>
           <p role="status" className="ltg-muted">{filtered.length} of {field.length} players
             {scores.length > 0 && " · Completed rounds only"}</p>
-          {filtered.length === 0 && <p>No golfers match your search and tier.</p>}
+          {filtered.length === 0 && <div className="empty-filters">
+            <p>No golfers match your search and tier.</p>
+            <button type="button" className="ltg-compact" onClick={() => {
+              setQuery(""); setTier(""); playerSearch.current?.focus();
+            }}>Clear filters</button>
+          </div>}
           {filtered.length > 0 && <div className="stat-table-scroll" role="region" aria-label="Golfer research table" tabIndex={0}>
             <table className="stat-table">
               <thead><tr><th scope="col">Golfer</th>

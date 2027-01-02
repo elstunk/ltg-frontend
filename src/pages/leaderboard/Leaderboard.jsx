@@ -18,6 +18,7 @@ export default function Leaderboard() {
   const [sortDir, setSortDir] = useState("asc");
   const [poll, setPoll] = useState(true);
   const [query,setQuery] = useState("");
+  const teamSearch = React.useRef(null);
 
   const pending = React.useRef(null);
   async function load() {
@@ -76,7 +77,7 @@ export default function Leaderboard() {
         <h2>Tournament standings</h2>
         <div className="league-panel-body">
           <div className="board-controls">
-            {teams.length > 0 && <label>Search teams<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>}
+            {teams.length > 0 && <label>Search teams<input ref={teamSearch} type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>}
           </div>
           <details className="board-tools">
             <summary>Sort and updates</summary>
@@ -108,6 +109,10 @@ export default function Leaderboard() {
             {err ? <>Leaderboard unavailable. <button type="button" className="ltg-compact" onClick={load}>Retry</button></> : teams.length ? "No teams match your search." :
               data ? "No entries yet." : "Loading leaderboard…"}
           </p>}
+          {teams.length > 0 && rows.length === 0 && query.trim() &&
+            <button type="button" className="ltg-compact" onClick={() => {
+              setQuery(""); teamSearch.current?.focus();
+            }}>Clear search</button>}
           {data?.updated_at && <p className="ltg-muted">Updated {new Date(data.updated_at).toLocaleString()}</p>}
         </div>
       </section>

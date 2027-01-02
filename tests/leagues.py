@@ -209,6 +209,7 @@ with sync_playwright() as pw:
     clubhouse = page.locator(".clubhouse-nav summary")
     clubhouse.click()
     expect(page.get_by_role("button", name="Sign out")).to_be_visible()
+    expect(page.get_by_role("region", name="Play").get_by_role("link", name="League schedule")).to_be_visible()
     clubhouse.press("Escape")
     expect(page.get_by_role("button", name="Sign out")).not_to_be_visible()
     expect(page.get_by_role("heading", name="League standings")).to_be_visible()
@@ -217,6 +218,17 @@ with sync_playwright() as pw:
     expect(page.get_by_role("link", name="PGA TOUR on X")).to_have_attribute("href","https://x.com/PGATOUR")
     expect(page.get_by_text("Practice round opens Friday.")).to_be_visible()
     fits(page)
+
+    page.goto(base + league_url + "#message-board")
+    page.wait_for_function("""() => {
+        const target = document.getElementById("message-board");
+        return target && scrollY > 0 && target.getBoundingClientRect().top < innerHeight;
+    }""")
+    page.goto(base + league_url + "#league-schedule")
+    schedule = page.locator("#league-schedule")
+    schedule.get_by_role("link", name="Lumber Yard Invitational").click()
+    expect(page.get_by_role("combobox", name="Event")).to_have_value("16")
+    expect(page.get_by_role("link", name="Research", exact=True)).to_have_attribute("href","/research/16")
 
     page.goto(base + "/leagues/new")
     expect(page).to_have_url(base + league_url)
@@ -345,6 +357,7 @@ with sync_playwright() as pw:
     recent = page.get_by_role("heading", name="Tournament history").locator("..")
     recent.get_by_text("Practice Open", exact=True).click()
     expect(recent.get_by_text("42.5 pts", exact=True)).to_be_visible()
+    expect(recent.get_by_role("link", name="League scores")).to_have_attribute("href",re.compile(r"event=14.*#league-standings"))
     recent.get_by_text("Practice Open", exact=True).click()
     page.get_by_label("Team logo").set_input_files({"name":"fixture.png","mimeType":"image/png","buffer":logo_bytes})
     expect(page.get_by_role("img",name="Logo preview")).to_be_visible()
@@ -406,6 +419,10 @@ with sync_playwright() as pw:
     expect(page.get_by_role("region", name="League traditions and buy-in")).to_contain_text("$250")
     page.reload()
     expect(page.get_by_role("heading", name="Golfer availability")).to_be_visible()
+    page.wait_for_function("""() => {
+        const target = document.getElementById("scoring");
+        return target && scrollY > 0 && target.getBoundingClientRect().top < innerHeight;
+    }""")
     fits(page)
     page.goto(base + "/rules")
     expect(page.get_by_role("heading", name="Schedule and standings")).to_be_visible()
@@ -462,6 +479,8 @@ with sync_playwright() as pw:
     expect(matchup.get_by_role("columnheader", name="The Rams", exact=False)).to_contain_text("1 pt back")
     expect(matchup.get_by_role("columnheader", name="Fairway Crew", exact=False)).to_contain_text("1 pt ahead")
     expect(matchup.locator(".compare-team-rounds [data-focus=true]")).to_have_count(2)
+    page.reload()
+    expect(page.get_by_role("button", name="Compare Round 3", exact=True)).to_have_attribute("aria-pressed","true")
     expect(matchup.get_by_text("total pts", exact=False)).to_have_count(2)
     page.get_by_role("group", name="Score comparison period").get_by_role("button", name="Total").click()
     names = matchup.locator('.compare-golfer > div:first-child > strong')
